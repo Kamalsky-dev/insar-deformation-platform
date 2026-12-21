@@ -7,7 +7,8 @@ The project focuses on the engineering side: a custom multi-branch fusion networ
 reproducible training tracked in MLflow, tested code with CI, and a serving stack that
 scales from one laptop to a Kubernetes cluster.
 
-> Work in progress. See [docs/roadmap.md](docs/roadmap.md) for what is done and what is next.
+> Work in progress. See [docs/roadmap.md](docs/roadmap.md) for what is done and what is
+> next, and [docs/architecture.md](docs/architecture.md) for how the pieces fit.
 
 ## Problem and data
 
@@ -29,9 +30,13 @@ python -m venv .venv
 pip install torch --index-url https://download.pytorch.org/whl/cu128
 pip install -e ".[train,dev]"
 pytest
-geoml train --config configs/synthetic.yaml
-mlflow ui --backend-store-uri sqlite:///mlflow.db
+geoml synth-preview --out preview.png      # look at the synthetic data
+geoml train --config configs/synthetic.yaml train.epochs=5
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # http://127.0.0.1:5000
 ```
+
+Any config value can be overridden on the command line with a dotted key, for example
+`train.batch_size=16 model.modality_dropout=0.5`.
 
 ## Repository layout
 
