@@ -58,6 +58,51 @@ class ResidualEncoder(nn.Module):
         return feats
 
 
+class TimmEncoder(nn.Module):
+    """A timm backbone that returns feature maps at strides 4, 8, 16 and 32.
+
+    With `pretrained=True` the weights come from the timm hub (downloaded once, then
+    cached). An input with other than 3 channels gets its first convolution adapted by timm.
+    """
+
+    def __init__(self, name: str, in_channels: int, pretrained: bool) -> None:
+        super().__init__()
+        try:
+            import timm
+        except ImportError as e:  # pragma: no cover - depends on the environment
+            raise ImportError("timm encoders need `pip install timm`") from e
+
+        self.body = timm.create_model(
+            name, pretrained=pretrained, features_only=True, in_chans=in_channels
+        )
+        info = self.body.feature_info
+        reductions = info.reduction()
+        try:
+            self.indices = [reductions.index(s) for s in (4, 8, 16, 32)]
+        except ValueError:
+            raise ValueError(
+                f"encoder {name!r} has feature strides {reductions}; need 4, 8, 16 and 32"
+            ) from None
+        channels = info.channels()
+        self.out_channels = tuple(channels[i] for i in self.indices)
+
+    def forward(self, x: torch.Tensor) -> list[torch.Tensor]:
+        feats = self.body(x)
+        return [feats[i] for i in self.indices]
+
+
+def build_encoder(
+    name: str,
+    in_channels: int,
+    widths: tuple[int, ...],
+    depths: tuple[int, ...],
+    pretrained: bool = False,
+) -> ResidualEncoder | TimmEncoder:
+    if name == "residual":
+        return ResidualEncoder(in_channels, widths, depths)
+    return TimmEncoder(name, in_channels, pretrained)
+
+
 class TransformerBlock(nn.Module):
     """Pre-norm self-attention block that accepts a key padding mask."""
 

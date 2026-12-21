@@ -10,6 +10,7 @@ import math
 import random
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -119,6 +120,23 @@ def build_sampler(dataset, cfg: ExperimentConfig) -> Sampler:
     )
 
 
+def build_param_groups(
+    model: torch.nn.Module, lr: float, backbone_lr_scale: float
+) -> list[dict[str, Any]]:
+    """Head parameters at `lr` first, then encoder parameters at `lr * backbone_lr_scale`.
+
+    Models without `parameter_groups()` train as one group at `lr`.
+    """
+    split = getattr(model, "parameter_groups", None)
+    if split is None or backbone_lr_scale == 1.0:
+        return [{"params": [p for p in model.parameters() if p.requires_grad], "lr": lr}]
+    groups = split()
+    return [
+        {"params": groups["head"], "lr": lr},
+        {"params": groups["backbone"], "lr": lr * backbone_lr_scale},
+    ]
+
+
 def train(cfg: ExperimentConfig) -> dict[str, float]:
     seed_everything(cfg.train.seed)
     device = resolve_device(cfg.train.device)
@@ -140,7 +158,9 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
     model = build_model(cfg.model).to(device)
     loss_fn = MultiTaskLoss(cfg.loss, cfg.model.num_classes).to(device)
     optimizer = torch.optim.AdamW(
-        model.parameters(), lr=cfg.train.lr, weight_decay=cfg.train.weight_decay
+        build_param_groups(model, cfg.train.lr, cfg.train.backbone_lr_scale),
+        lr=cfg.train.lr,
+        weight_decay=cfg.train.weight_decay,
     )
     total_steps = cfg.train.epochs * len(train_loader)
     scheduler = torch.optim.lr_scheduler.LambdaLR(
@@ -194,6 +214,7 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
                             "train/loss_seg": float(losses["loss_seg"]),
                             "train/grad_norm": float(grad_norm),
                             "train/lr": scheduler.get_last_lr()[0],
+                            "train/lr_backbone": scheduler.get_last_lr()[-1],
                         },
                         step,
                     )

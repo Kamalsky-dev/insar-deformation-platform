@@ -27,6 +27,9 @@ class DataConfig(_Strict):
     n_test: int = 512
     p_deformation: float = Field(0.5, ge=0.0, le=1.0)
     augment: bool = True
+    # Input normalisation for RGB data: the dataset's own band statistics, or the
+    # ImageNet mean and std that ImageNet-pretrained encoders expect.
+    normalize: Literal["dataset", "imagenet"] = "dataset"
     seed: int = 0
 
     @field_validator("image_size")
@@ -45,6 +48,11 @@ class ModalitySpec(_Strict):
 
 class ModelConfig(_Strict):
     name: str = "multibranch_fusion"
+    # "residual" is the small CNN trained from scratch (sized by `widths` and `depths`).
+    # Any other value is a timm model name, e.g. "resnet18.tv_in1k"; its own stage widths
+    # then replace `widths`, and `depths` is ignored.
+    encoder: str = "residual"
+    pretrained: bool = False  # load the timm weights (downloaded once, then cached)
     modalities: list[ModalitySpec] = Field(
         default_factory=lambda: [
             ModalitySpec(name="phase", channels=2, required=True),
@@ -65,7 +73,10 @@ class ModelConfig(_Strict):
             raise ValueError("at least one modality must be required")
         if len({m.name for m in self.modalities}) != len(self.modalities):
             raise ValueError("modality names must be unique")
-        for w in self.widths[2:]:
+        if self.pretrained and self.encoder == "residual":
+            raise ValueError("pretrained weights need a timm encoder, not 'residual'")
+        # timm encoders bring their own widths; those are checked when the model is built.
+        for w in self.widths[2:] if self.encoder == "residual" else ():
             if w % self.fusion_heads:
                 raise ValueError(f"fusion width {w} is not divisible by fusion_heads")
         return self
@@ -82,6 +93,9 @@ class TrainConfig(_Strict):
     batch_size: int = 16
     lr: float = 1e-3
     weight_decay: float = 0.05
+    # Learning rate of the encoders relative to `lr`. Below 1 fine-tunes pretrained
+    # weights gently while the new fusion layers and heads learn at the full rate.
+    backbone_lr_scale: float = Field(1.0, gt=0.0, le=1.0)
     warmup_fraction: float = 0.05
     grad_clip: float = 1.0
     amp: bool = True  # bf16 autocast on CUDA

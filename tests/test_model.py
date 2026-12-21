@@ -80,3 +80,37 @@ def test_extra_modality_is_config_only():
     out = model({**_inputs(), "dem": torch.randn(2, 1, 64, 64)})
     assert out["seg_logits"].shape == (2, 1, 64, 64)
     assert count_parameters(model) > 0
+
+
+def _timm_cfg(**kw):
+    pytest.importorskip("timm")
+    base = {"encoder": "resnet18", "fusion_heads": 8, "decoder_dim": 16}
+    return ModelConfig(**(base | kw))
+
+
+def test_timm_encoder_shapes_and_widths():
+    """Random timm weights: offline, but the same layout as the pretrained model."""
+    model = build_model(_timm_cfg())
+    assert model.encoders["phase"].out_channels == (64, 128, 256, 512)
+    out = model(_inputs())  # 2-channel phase and 1-channel coherence: timm adapts the stem
+    assert out["cls_logits"].shape == (2, 2)
+    assert out["seg_logits"].shape == (2, 1, 64, 64)
+
+
+def test_parameter_groups_split_encoders_from_heads():
+    model = build_model(_timm_cfg())
+    groups = model.parameter_groups()
+    backbone = {id(p) for p in groups["backbone"]}
+    encoder = {id(p) for p in model.encoders.parameters()}
+    assert backbone == encoder
+    assert len(groups["head"]) + len(groups["backbone"]) == len(list(model.parameters()))
+
+
+def test_timm_width_must_divide_by_heads():
+    with pytest.raises(ValueError, match="fusion_heads"):
+        build_model(_timm_cfg(fusion_heads=6))  # 256 is not divisible by 6
+
+
+def test_pretrained_needs_timm_encoder():
+    with pytest.raises(ValueError, match="timm encoder"):
+        ModelConfig(pretrained=True)

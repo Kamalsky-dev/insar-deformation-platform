@@ -27,13 +27,13 @@ See [src/geoml/models/fusion.py](../src/geoml/models/fusion.py).
 | Stage | What it does | Why |
 |---|---|---|
 | Input encoding | Wrapped phase becomes (sin, cos) | Phase is an angle; -pi and +pi are the same value |
-| Per-modality encoders | One residual CNN per input (phase, coherence, later DEM) | Inputs have very different statistics |
+| Per-modality encoders | One encoder per input (phase, coherence, later DEM): the small residual CNN trained from scratch, or any timm backbone with features at strides 4 to 32, optionally pretrained (`model.encoder`, `model.pretrained`) | Inputs have very different statistics; pretrained weights help when labelled positives are scarce |
 | Fusion, strides 4 and 8 | Concatenate and mix with a 1x1 conv | Cheap at high resolution; feeds the decoder skips |
 | Fusion, strides 16 and 32 | Joint self-attention over tokens of all modalities, shared 2D position embedding, per-pixel gate | Lets phase evidence attend to coherence anywhere in the scene |
 | Modality dropout | Optional inputs dropped per sample in training, replaced by a learned token and masked from attention | The deployed model runs with any subset of optional inputs |
 | Heads | Attention-pooled classifier plus FPN segmentation decoder | Hephaestus has both labels; multitask learning uses both |
 
-Size: 5.7M parameters at the default widths. A batch of 32 images at 224x224 trains in
+Size: 5.7M parameters at the default widths, 15.4M with a ResNet-18 encoder (the pretrained encoder trains at a tenth of the learning rate of the new layers, `train.backbone_lr_scale`). A batch of 32 images at 224x224 trains in
 bf16 well inside the 8 GB of an RTX 4060 Laptop GPU.
 
 **One run, no comparison grid.** The only ablation is free: after training, the best

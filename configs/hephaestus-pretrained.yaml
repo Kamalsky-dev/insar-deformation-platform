@@ -1,0 +1,45 @@
+# The main Hephaestus run with one change: an ImageNet-pretrained ResNet-18 encoder in
+# place of the small CNN trained from scratch. Data, sampling, epochs, loss, checkpoint
+# selection and the threshold rule are the same as configs/hephaestus.yaml.
+#
+# `resnet18.tv_in1k` holds the torchvision ImageNet weights, the starting point of the
+# paper's best ResNet-18 baseline. They are downloaded once (about 47 MB) and cached.
+task: insar_deformation
+
+data:
+  kind: hephaestus
+  root: data/hephaestus/hephaestus.zarr
+  image_size: 224
+  augment: true
+  normalize: imagenet     # the statistics the pretrained weights were trained with
+
+model:
+  name: multibranch_fusion
+  encoder: resnet18.tv_in1k
+  pretrained: true
+  modalities:
+    - {name: insar, channels: 3, required: true}
+  fusion_heads: 8          # ResNet-18 stage widths are 64, 128, 256, 512
+  fusion_depth: 1
+  modality_dropout: 0.0
+
+loss:
+  cls_weight: 1.0
+  seg_weight: 1.0
+
+train:
+  epochs: 12
+  batch_size: 32
+  lr: 1.0e-3               # fusion layers, decoder and heads (all new)
+  backbone_lr_scale: 0.1   # pretrained encoder fine-tuned at 1e-4
+  weight_decay: 0.05
+  num_workers: 6
+  positive_fraction: 0.25
+  samples_per_epoch: 24000
+  select_metric: auprc
+  evaluate_test: true
+
+tracking:
+  experiment: insar-deformation-hephaestus
+  run_name: hephaestus-pretrained-resnet18
+  register_model_as: insar-deformation

@@ -84,7 +84,7 @@ def _build_hephaestus(cfg: DataConfig, split: str) -> Dataset[Sample]:
     if not cfg.root:
         raise ValueError("data.root must point to the Hephaestus Zarr store")
     augment = PhaseAugment() if (split == "train" and cfg.augment) else None
-    return HephaestusDataset(cfg.root, split, augment=augment)
+    return HephaestusDataset(cfg.root, split, augment=augment, normalize=cfg.normalize)
 
 
 DATASETS: dict[str, Callable[[DataConfig, str], Dataset[Sample]]] = {

@@ -41,6 +41,9 @@ log = logging.getLogger(__name__)
 PATCH = 224
 SPLIT_CODES = {"train": 0, "val": 1, "test": 2}
 UNASSIGNED = -1
+# What ImageNet-pretrained encoders expect, for RGB in [0, 1].
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 @dataclass
@@ -269,7 +272,12 @@ class HephaestusDataset(Dataset):
     """Reads one split of the Zarr store. Opens the store lazily, once per DataLoader worker."""
 
     def __init__(
-        self, store: str | Path, split: str, augment=None, drop_empty: bool = True
+        self,
+        store: str | Path,
+        split: str,
+        augment=None,
+        drop_empty: bool = True,
+        normalize: str = "dataset",
     ) -> None:
         import zarr
 
@@ -283,12 +291,14 @@ class HephaestusDataset(Dataset):
         self.indices = np.flatnonzero(keep)
         self.labels = root["label"][:][self.indices].astype(np.int64)
         attrs = root.attrs.asdict()
-        self.mean = torch.tensor(attrs.get("band_mean", [0.5] * 3), dtype=torch.float32)[
-            :, None, None
-        ]
-        self.std = torch.tensor(attrs.get("band_std", [0.25] * 3), dtype=torch.float32)[
-            :, None, None
-        ]
+        if normalize == "imagenet":
+            mean, std = IMAGENET_MEAN, IMAGENET_STD
+        elif normalize == "dataset":
+            mean, std = attrs.get("band_mean", [0.5] * 3), attrs.get("band_std", [0.25] * 3)
+        else:
+            raise ValueError(f"unknown normalize {normalize!r}")
+        self.mean = torch.tensor(mean, dtype=torch.float32)[:, None, None]
+        self.std = torch.tensor(std, dtype=torch.float32)[:, None, None]
         self._root = None
 
     def __len__(self) -> int:

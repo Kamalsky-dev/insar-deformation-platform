@@ -14,6 +14,9 @@
   anywhere in the scene. A shared 2D position embedding keeps tokens from different
   modalities aligned by location. A per-pixel gate then merges the modalities back into
   one map.
+- **Pluggable encoders.** `model.encoder` picks the small residual CNN trained from
+  scratch or any timm backbone (optionally with pretrained weights) that has feature maps
+  at strides 4, 8, 16 and 32. Everything after the encoders adapts to its widths.
 - **Modality dropout.** During training, optional modalities are randomly dropped per
   sample and replaced by a learned "missing" token, which is masked out of attention.
   The same mechanism lets the deployed model run with any subset of optional inputs,
@@ -27,7 +30,7 @@ import torch.nn.functional as F
 from torch import nn
 
 from geoml.config import ModelConfig
-from geoml.models.blocks import ConvNormAct, ResidualEncoder, TransformerBlock, sincos_pos_embed_2d
+from geoml.models.blocks import ConvNormAct, TransformerBlock, build_encoder, sincos_pos_embed_2d
 
 
 class ConcatFusion(nn.Module):
@@ -115,10 +118,22 @@ class MultiBranchFusionNet(nn.Module):
         self.modalities = [m.name for m in cfg.modalities]
         self.required = torch.tensor([m.required for m in cfg.modalities])
         self.encoders = nn.ModuleDict(
-            {m.name: ResidualEncoder(m.channels, cfg.widths, cfg.depths) for m in cfg.modalities}
+            {
+                m.name: build_encoder(
+                    cfg.encoder, m.channels, cfg.widths, cfg.depths, pretrained=cfg.pretrained
+                )
+                for m in cfg.modalities
+            }
         )
         n = len(cfg.modalities)
-        w = cfg.widths
+        # The encoder decides the widths: `cfg.widths` for the residual CNN, the stage
+        # widths of the backbone for a timm encoder.
+        w = next(iter(self.encoders.values())).out_channels
+        for c in w[2:]:
+            if c % cfg.fusion_heads:
+                raise ValueError(
+                    f"encoder width {c} is not divisible by fusion_heads={cfg.fusion_heads}"
+                )
         self.fusions = nn.ModuleList(
             [
                 ConcatFusion(n, w[0]),
@@ -132,6 +147,14 @@ class MultiBranchFusionNet(nn.Module):
         self.cls_head = nn.Sequential(
             nn.Linear(w[3], w[3]), nn.GELU(), nn.Linear(w[3], cfg.num_classes)
         )
+
+    def parameter_groups(self) -> dict[str, list[nn.Parameter]]:
+        """Encoder parameters apart from the rest, so they can train at a lower rate."""
+        groups: dict[str, list[nn.Parameter]] = {"backbone": [], "head": []}
+        for name, p in self.named_parameters():
+            if p.requires_grad:
+                groups["backbone" if name.startswith("encoders.") else "head"].append(p)
+        return groups
 
     def _presence(
         self, inputs: dict[str, torch.Tensor], batch: int, device: torch.device

@@ -68,3 +68,24 @@ def test_metric_accumulator_perfect_prediction():
     acc.update(outputs, {"label": torch.tensor([0, 1]), "mask": mask})
     m = acc.compute()
     assert m["f1"] == 1.0 and m["seg_iou"] == 1.0 and m["auroc"] == 1.0
+
+
+def test_pretrained_config_loads():
+    cfg = load_config("configs/hephaestus-pretrained.yaml")
+    assert cfg.model.pretrained and cfg.model.encoder != "residual"
+    assert cfg.data.normalize == "imagenet"
+    assert cfg.train.backbone_lr_scale < 1
+
+
+def test_backbone_lr_scale():
+    from geoml.models import build_model
+    from geoml.training.trainer import build_param_groups
+
+    cfg = ExperimentConfig()
+    cfg.model.widths, cfg.model.depths, cfg.model.decoder_dim = (16, 32, 64, 64), (1, 1, 1, 1), 16
+    model = build_model(cfg.model)
+    head, backbone = build_param_groups(model, 1e-3, 0.1)
+    assert head["lr"] == 1e-3 and backbone["lr"] == pytest.approx(1e-4)
+    assert len(head["params"]) + len(backbone["params"]) == len(list(model.parameters()))
+    (single,) = build_param_groups(model, 1e-3, 1.0)
+    assert len(single["params"]) == len(list(model.parameters()))

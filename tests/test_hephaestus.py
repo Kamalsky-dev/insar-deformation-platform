@@ -94,6 +94,12 @@ def test_convert_and_read(fake_archive, tmp_path):
     assert sample["mask"].shape == (1, 224, 224) and sample["mask"].sum() == 20 * 40
     assert sample["label"].item() == 1
 
+    imagenet = HephaestusDataset(out, "train", normalize="imagenet")
+    torch.testing.assert_close(imagenet.mean.flatten(), torch.tensor([0.485, 0.456, 0.406]))
+    assert not torch.equal(imagenet.mean, train.mean)
+    with pytest.raises(ValueError):
+        HephaestusDataset(out, "train", normalize="nope")
+
 
 def test_registry_and_balanced_sampler(fake_archive, tmp_path):
     out = convert_hephaestus(*fake_archive, tmp_path / "h.zarr", workers=1, shard=4)
