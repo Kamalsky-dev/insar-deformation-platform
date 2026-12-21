@@ -19,7 +19,10 @@ part (real data) first, so serving and scaling are built around a model that wor
       (11.9 GB), resumable. The 100 GB raw archive is listed but not fetched by default.
 - [x] `geoml convert hephaestus`: archive read in place, one sharded Zarr v3 datacube
 - [x] Class imbalance: balanced sampling, AUPRC for model selection, threshold tuned on val
-- [ ] One main training run; compare once with the numbers published in the paper
+- [x] One main training run; compare once with the numbers published in the paper
+      (see [results.md](results.md)): test F1 0.62, AUROC 0.95, from scratch in 10 minutes
+- [ ] Pretrained backbone (ImageNet or SSL4EO weights via timm) as the one targeted change:
+      the paper's best baselines start from pretrained ResNet-18 weights
 
 What the data turned out to be: the cropped patches are RGB renderings of wrapped phase
 (LiCSAR palette, 8 levels per colour channel, white for no data) and come **without

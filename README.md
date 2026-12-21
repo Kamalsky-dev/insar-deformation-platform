@@ -21,6 +21,20 @@ scales from one laptop to a Kubernetes cluster.
   plus turbulent atmosphere) produces labelled interferograms, so tests, CI and smoke
   training run anywhere.
 
+## Results so far
+
+On the Hephaestus test split (22,825 non-empty patches, 2.1 % with deformation), trained from scratch
+in about 10 minutes on a laptop GPU: **F1 0.62, AUROC 0.95, AUPRC 0.62**. That is below the
+paper's pretrained baselines; [docs/results.md](docs/results.md) explains the gap.
+
+## Real data
+
+```powershell
+geoml download hephaestus     # 12 GB, resumable
+geoml convert hephaestus      # zip -> one sharded Zarr datacube, about 5 minutes
+geoml train --config configs/hephaestus.yaml
+```
+
 ## Quick start
 
 ```powershell
