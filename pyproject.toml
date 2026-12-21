@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "geoml"
+version = "0.1.0"
+description = "Cloud-native ML platform for Earth observation. First task: volcanic ground deformation detection in Sentinel-1 InSAR."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Kamal" }]
+dependencies = [
+    "numpy>=1.26",
+    "pydantic>=2.7",
+    "pyyaml>=6.0",
+    "pillow>=10.0",
+    "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+# torch is installed separately so the CUDA build can be chosen per machine
+# (see README). It is listed here for CPU-only environments such as CI.
+torch = ["torch>=2.4"]
+train = [
+    "mlflow>=2.16",
+    "scikit-learn>=1.5",
+]
+geo = [
+    "xarray>=2024.6",
+    "zarr>=2.18",
+    "rioxarray>=0.17",
+    "rasterio>=1.4",
+]
+serve = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "onnx>=1.16",
+    "onnxruntime>=1.19",
+    "prometheus-client>=0.21",
+]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "pre-commit>=3.8",
+]
+
+[project.scripts]
+geoml = "geoml.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/geoml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+ignore = ["N812"]  # `import torch.nn.functional as F` is the convention
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["gpu: needs a CUDA device", "slow: takes more than a few seconds"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true

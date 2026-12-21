@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data and artifacts: never commit these, they live in object storage
+data/
+!data/README.md
+artifacts/
+checkpoints/
+*.ckpt
+*.pt
+*.onnx
+*.zarr/
+
+# MLflow local store
+mlruns/
+mlartifacts/
+mlflow.db
+
+# CUDA extension build output
+kernels/**/build/
+*.so
+*.pyd
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+*.env.local
