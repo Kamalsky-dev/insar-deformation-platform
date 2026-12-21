@@ -1,0 +1,31 @@
+# Smoke-scale run on synthetic interferograms. About a minute on an RTX 4060 Laptop.
+task: insar_deformation
+
+data:
+  kind: synthetic
+  image_size: 224
+  n_train: 2048
+  n_val: 512
+  p_deformation: 0.5
+
+model:
+  name: multibranch_fusion
+  modalities:
+    - {name: phase, channels: 2, required: true}
+    - {name: coherence, channels: 1}
+  widths: [32, 64, 128, 256]
+  depths: [1, 1, 2, 1]
+  fusion_heads: 4
+  fusion_depth: 1
+  modality_dropout: 0.3
+
+train:
+  epochs: 5
+  batch_size: 32
+  lr: 1.0e-3
+  num_workers: 4
+  amp: true
+
+tracking:
+  experiment: insar-deformation-synthetic
+  register_model_as: insar-deformation-synthetic

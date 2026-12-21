@@ -24,7 +24,8 @@ dependencies = [
 torch = ["torch>=2.4"]
 train = [
     "mlflow>=2.16",
-    "scikit-learn>=1.5",
+    "psutil>=6.0",          # MLflow system metrics
+    "nvidia-ml-py>=12.0",   # GPU metrics in MLflow
 ]
 geo = [
     "xarray>=2024.6",
