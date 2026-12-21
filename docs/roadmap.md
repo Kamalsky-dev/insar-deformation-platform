@@ -21,8 +21,12 @@ part (real data) first, so serving and scaling are built around a model that wor
 - [x] Class imbalance: balanced sampling, AUPRC for model selection, threshold tuned on val
 - [x] One main training run; compare once with the numbers published in the paper
       (see [results.md](results.md)): test F1 0.62, AUROC 0.95, from scratch in 10 minutes
-- [ ] Pretrained backbone (ImageNet or SSL4EO weights via timm) as the one targeted change:
-      the paper's best baselines start from pretrained ResNet-18 weights
+- [x] Pretrained backbone as the one targeted change: any timm encoder via `model.encoder`,
+      run with ImageNet ResNet-18 (the paper's baseline). Test AUROC 0.948 -> 0.976,
+      AUPRC 0.623 -> 0.668, seg IoU 0.262 -> 0.281; F1 unchanged (0.61) because the model
+      overfits the 1,614 positives and the val-tuned threshold transfers poorly
+      ([results.md](results.md)). SSL4EO weights were left out: they come from Sentinel-2
+      optical or Sentinel-1 backscatter, no closer to rendered wrapped phase than ImageNet
 
 What the data turned out to be: the cropped patches are RGB renderings of wrapped phase
 (LiCSAR palette, 8 levels per colour channel, white for no data) and come **without

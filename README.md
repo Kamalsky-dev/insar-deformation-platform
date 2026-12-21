@@ -23,9 +23,16 @@ scales from one laptop to a Kubernetes cluster.
 
 ## Results so far
 
-On the Hephaestus test split (22,825 non-empty patches, 2.1 % with deformation), trained from scratch
-in about 10 minutes on a laptop GPU: **F1 0.62, AUROC 0.95, AUPRC 0.62**. That is below the
-paper's pretrained baselines; [docs/results.md](docs/results.md) explains the gap.
+On the Hephaestus test split (22,825 non-empty patches, 2.1 % with deformation), each run
+taking about 12 minutes on a laptop GPU:
+
+| Encoder | F1 | AUROC | AUPRC | Seg IoU |
+|---|---|---|---|---|
+| Small CNN, from scratch | 0.62 | 0.948 | 0.623 | 0.262 |
+| ResNet-18, ImageNet weights | 0.61 | **0.976** | **0.668** | **0.281** |
+
+Both are below the paper's pretrained baselines (F1 0.82); [docs/results.md](docs/results.md)
+explains the gap and why F1 did not move while the ranking metrics did.
 
 ## Real data
 
@@ -41,7 +48,7 @@ geoml train --config configs/hephaestus.yaml
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 # Pick the torch build for your GPU (CUDA 12.8 shown) or drop --index-url for CPU
-pip install torch --index-url https://download.pytorch.org/whl/cu128
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
 pip install -e ".[train,dev]"
 pytest
 geoml synth-preview --out preview.png      # look at the synthetic data
