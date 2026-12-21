@@ -27,6 +27,7 @@ def test_train_one_epoch_with_mlflow(tmp_path):
             f"tracking.tracking_uri={uri}",
             "tracking.experiment=pytest",
             "tracking.system_metrics=false",
+            "tracking.register_model_as=pytest-model",
         ],
     )
     metrics = train(cfg)
@@ -38,3 +39,10 @@ def test_train_one_epoch_with_mlflow(tmp_path):
     assert len(runs) == 1
     assert "metrics.best/f1" in runs.columns
     assert "metrics.best_without_coherence/f1" in runs.columns
+
+    # The registered model loads back and runs on phase alone.
+    import torch
+
+    model = mlflow.pytorch.load_model("models:/pytest-model/1").eval()
+    out = model({"phase": torch.zeros(1, 2, 64, 64)})
+    assert out["cls_logits"].shape == (1, 2)

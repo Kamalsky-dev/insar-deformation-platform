@@ -65,4 +65,15 @@ class Tracker:
 
     def log_model(self, model: Any, register_as: str | None) -> None:
         if self.enabled:
-            self._mlflow.pytorch.log_model(model, name="model", registered_model_name=register_as)
+            import geoml
+
+            # MLflow 3 defaults to the traced "pt2" format, which needs tensor inputs; this
+            # model takes a dict of modalities, so store a pickle and ship the geoml source
+            # with it so the registered model loads anywhere. Serving uses ONNX instead.
+            self._mlflow.pytorch.log_model(
+                model,
+                name="model",
+                registered_model_name=register_as,
+                serialization_format="pickle",
+                code_paths=[str(Path(geoml.__file__).parent)],
+            )
