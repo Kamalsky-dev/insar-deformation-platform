@@ -38,6 +38,25 @@ def test_auroc_matches_known_values():
     assert np.isnan(_auroc(np.array([0.5]), np.array([1])))
 
 
+def test_auprc_and_threshold_tuning():
+    from geoml.training.metrics import _auprc
+
+    probs = np.array([0.9, 0.8, 0.7, 0.3, 0.2, 0.1])
+    labels = np.array([1, 0, 1, 0, 0, 0])
+    assert _auprc(probs, labels) == pytest.approx((1 / 1 + 2 / 3) / 2)
+
+    acc = MetricAccumulator()
+    logits = torch.log(torch.tensor(np.stack([1 - probs, probs], 1), dtype=torch.float32))
+    empty = torch.zeros(6, 1, 2, 2)
+    acc.update(
+        {"cls_logits": logits, "seg_logits": empty - 5},
+        {"label": torch.tensor(labels), "mask": empty},
+    )
+    thr, f1 = acc.best_f1_threshold()
+    assert thr == pytest.approx(0.7, abs=1e-6) and f1 == pytest.approx(0.8)
+    assert acc.compute(thr)["f1"] == pytest.approx(f1)
+
+
 def test_metric_accumulator_perfect_prediction():
     acc = MetricAccumulator()
     mask = torch.zeros(2, 1, 4, 4)

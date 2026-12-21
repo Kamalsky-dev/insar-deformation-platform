@@ -89,6 +89,11 @@ class TrainConfig(_Strict):
     device: Literal["auto", "cuda", "cpu"] = "auto"
     seed: int = 42
     log_every_n_steps: int = 20
+    # Imbalanced data: oversample positives to this fraction of each epoch (None = off).
+    positive_fraction: float | None = Field(None, gt=0.0, lt=1.0)
+    samples_per_epoch: int | None = None  # default: the size of the training split
+    select_metric: str = "auprc"  # val metric used to keep the best checkpoint
+    evaluate_test: bool = True
     output_dir: str = "artifacts"
 
 

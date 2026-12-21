@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, RandomSampler, Sampler, WeightedRandomSampler
 
 from geoml.config import ExperimentConfig
 from geoml.data import build_dataset
@@ -59,9 +59,20 @@ def cosine_with_warmup(total_steps: int, warmup_steps: int):
 
 @torch.no_grad()
 def evaluate(
-    model, loader, loss_fn, device, amp_dtype, drop: tuple[str, ...] = ()
+    model,
+    loader,
+    loss_fn,
+    device,
+    amp_dtype,
+    drop: tuple[str, ...] = (),
+    threshold: float = 0.5,
+    tune_threshold: bool = False,
 ) -> dict[str, float]:
-    """Evaluate, optionally with some modalities removed from the inputs."""
+    """Evaluate, optionally with some modalities removed from the inputs.
+
+    With `tune_threshold`, also report the F1-maximising threshold on this data
+    (`tuned_threshold`, `tuned_f1`). Tune on val, then apply that threshold to test.
+    """
     model.eval()
     acc = MetricAccumulator()
     losses = []
@@ -72,9 +83,40 @@ def evaluate(
             outputs = model(inputs)
         losses.append(float(loss_fn(outputs, batch)["loss"]))
         acc.update(outputs, batch)
-    metrics = acc.compute()
+    metrics = acc.compute(threshold)
+    if tune_threshold:
+        metrics["tuned_threshold"], metrics["tuned_f1"] = acc.best_f1_threshold()
     metrics["loss"] = float(np.mean(losses)) if losses else float("nan")
     return metrics
+
+
+def build_sampler(dataset, cfg: ExperimentConfig) -> Sampler:
+    """Oversample positives to `train.positive_fraction` of each epoch, if configured.
+
+    Needs a dataset with a `labels` array. Otherwise, plain shuffling.
+    """
+    fraction = cfg.train.positive_fraction
+    if fraction is None:
+        return RandomSampler(dataset)
+    labels = getattr(dataset, "labels", None)
+    if labels is None:
+        raise ValueError("train.positive_fraction needs a dataset that exposes `labels`")
+    labels = np.asarray(labels)
+    n_pos = int((labels == 1).sum())
+    n_neg = labels.size - n_pos
+    if n_pos == 0 or n_neg == 0:
+        return RandomSampler(dataset)
+    weights = np.where(labels == 1, fraction / n_pos, (1.0 - fraction) / n_neg)
+    num_samples = cfg.train.samples_per_epoch or labels.size
+    log.info(
+        "balanced sampling: %d positives, %d negatives, %.0f%% positive per epoch",
+        n_pos,
+        n_neg,
+        100 * fraction,
+    )
+    return WeightedRandomSampler(
+        torch.as_tensor(weights, dtype=torch.double), num_samples, replacement=True
+    )
 
 
 def train(cfg: ExperimentConfig) -> dict[str, float]:
@@ -90,7 +132,9 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
         "pin_memory": device.type == "cuda",
         "persistent_workers": cfg.train.num_workers > 0,
     }
-    train_loader = DataLoader(train_ds, shuffle=True, drop_last=True, **loader_kw)
+    train_loader = DataLoader(
+        train_ds, sampler=build_sampler(train_ds, cfg), drop_last=True, **loader_kw
+    )
     val_loader = DataLoader(val_ds, shuffle=False, **loader_kw)
 
     model = build_model(cfg.model).to(device)
@@ -114,7 +158,8 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
     }
     optional = [m.name for m in cfg.model.modalities if not m.required]
 
-    best_f1, step = -1.0, 0
+    select = cfg.train.select_metric
+    best_score, step = -float("inf"), 0
     final: dict[str, float] = {}
     with tracker.start_run(cfg, tags):
         log.info(
@@ -163,8 +208,9 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
             tracker.log_metrics({f"val/{k}": v for k, v in val.items()} | perf, step)
             log.info("epoch %d  val %s", epoch, {k: round(v, 4) for k, v in val.items()})
 
-            if val["f1"] > best_f1:
-                best_f1 = val["f1"]
+            score = val[select]
+            if np.isfinite(score) and score > best_score:
+                best_score = score
                 torch.save(
                     {"model": model.state_dict(), "config": cfg.model_dump(mode="json")}, best_path
                 )
@@ -175,11 +221,25 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
         model.load_state_dict(
             torch.load(best_path, map_location=device, weights_only=True)["model"]
         )
-        best = evaluate(model, val_loader, loss_fn, device, amp_dtype)
+        # Pick the decision threshold on val; the test split then uses it unchanged.
+        best = evaluate(model, val_loader, loss_fn, device, amp_dtype, tune_threshold=True)
+        threshold = best["tuned_threshold"]
+        best = evaluate(model, val_loader, loss_fn, device, amp_dtype, threshold=threshold)
         tracker.log_metrics({f"best/{k}": v for k, v in best.items()}, step)
         for name in optional:
-            ablated = evaluate(model, val_loader, loss_fn, device, amp_dtype, drop=(name,))
+            ablated = evaluate(
+                model, val_loader, loss_fn, device, amp_dtype, drop=(name,), threshold=threshold
+            )
             tracker.log_metrics({f"best_without_{name}/{k}": v for k, v in ablated.items()}, step)
+        if cfg.train.evaluate_test:
+            test_loader = DataLoader(build_dataset(cfg.data, "test"), shuffle=False, **loader_kw)
+            test = evaluate(model, test_loader, loss_fn, device, amp_dtype, threshold=threshold)
+            tracker.log_metrics({f"test/{k}": v for k, v in test.items()}, step)
+            log.info("test %s", {k: round(v, 4) for k, v in test.items()})
+            best = best | {f"test_{k}": v for k, v in test.items()}
+        checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+        checkpoint["threshold"] = threshold
+        torch.save(checkpoint, best_path)
         tracker.log_artifact(best_path, "checkpoints")
         if cfg.tracking.register_model_as:
             tracker.log_model(model.cpu(), cfg.tracking.register_model_as)
