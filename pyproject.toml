@@ -26,10 +26,10 @@ train = [
     "mlflow>=2.16",
     "psutil>=6.0",          # MLflow system metrics
     "nvidia-ml-py>=12.0",   # GPU metrics in MLflow
+    "zarr>=3.0",            # training datacubes
+    "xarray>=2024.6",
 ]
 geo = [
-    "xarray>=2024.6",
-    "zarr>=2.18",
     "rioxarray>=0.17",
     "rasterio>=1.4",
 ]

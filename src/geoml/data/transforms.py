@@ -50,7 +50,11 @@ class PhaseAugment:
     def __call__(
         self, fields: dict[str, torch.Tensor], phase_key: str = "phase"
     ) -> dict[str, torch.Tensor]:
-        """`fields` maps names to [H, W] tensors. Returns a new dict."""
+        """`fields` maps names to [..., H, W] tensors. Returns a new dict.
+
+        Geometric changes apply to every field. The phase-only changes (offset, conjugation)
+        are skipped when there is no `phase_key` field, e.g. for RGB-rendered interferograms.
+        """
         out = dict(fields)
         if self._rand() < self.p_flip:
             out = {k: torch.flip(v, dims=(-1,)) for k, v in out.items()}
@@ -60,6 +64,8 @@ class PhaseAugment:
             k_rot = int(torch.randint(1, 4, (), generator=self.generator))
             out = {k: torch.rot90(v, k_rot, dims=(-2, -1)) for k, v in out.items()}
 
+        if phase_key not in out:
+            return {k: v.contiguous() for k, v in out.items()}
         phase = out[phase_key]
         if self._rand() < self.p_conjugate:
             phase = -phase

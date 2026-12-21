@@ -78,8 +78,18 @@ def _build_synthetic(cfg: DataConfig, split: str) -> Dataset[Sample]:
     return SyntheticInSARDataset(length, cfg.seed + _SPLIT_SEED_OFFSET[split], synth, augment)
 
 
+def _build_hephaestus(cfg: DataConfig, split: str) -> Dataset[Sample]:
+    from geoml.data.hephaestus import HephaestusDataset
+
+    if not cfg.root:
+        raise ValueError("data.root must point to the Hephaestus Zarr store")
+    augment = PhaseAugment() if (split == "train" and cfg.augment) else None
+    return HephaestusDataset(cfg.root, split, augment=augment)
+
+
 DATASETS: dict[str, Callable[[DataConfig, str], Dataset[Sample]]] = {
     "synthetic": _build_synthetic,
+    "hephaestus": _build_hephaestus,
 }
 
 

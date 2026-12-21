@@ -49,6 +49,27 @@ def cmd_train(args: argparse.Namespace) -> None:
     print(json.dumps(metrics, indent=2))
 
 
+def cmd_download(args: argparse.Namespace) -> None:
+    from geoml.data.download import download_dataset
+
+    for path in download_dataset(args.dataset, args.parts, args.dest):
+        print(f"ok {path}")
+
+
+def cmd_convert(args: argparse.Namespace) -> None:
+    from geoml.data.hephaestus import convert_hephaestus
+
+    src = args.src
+    convert_hephaestus(
+        src / "Hephaestus_Classification.zip",
+        src / "train_test_split.json",
+        args.out,
+        workers=args.workers,
+        limit=args.limit,
+    )
+    print(f"wrote {args.out}")
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -67,6 +88,20 @@ def main(argv: list[str] | None = None) -> None:
     p_prev.add_argument("--size", type=int, default=224)
     p_prev.add_argument("--seed", type=int, default=0)
     p_prev.set_defaults(func=cmd_synth_preview)
+
+    p_dl = sub.add_parser("download", help="download a public dataset (resumable)")
+    p_dl.add_argument("dataset", choices=["hephaestus"])
+    p_dl.add_argument("--parts", nargs="+", default=["annotations", "split", "patches"])
+    p_dl.add_argument("--dest", type=Path, default=Path("data/hephaestus/downloads"))
+    p_dl.set_defaults(func=cmd_download)
+
+    p_conv = sub.add_parser("convert", help="convert the Hephaestus patch archive to Zarr")
+    p_conv.add_argument("dataset", choices=["hephaestus"])
+    p_conv.add_argument("--src", type=Path, default=Path("data/hephaestus/downloads"))
+    p_conv.add_argument("--out", type=Path, default=Path("data/hephaestus/hephaestus.zarr"))
+    p_conv.add_argument("--workers", type=int, default=8)
+    p_conv.add_argument("--limit", type=int, default=None, help="convert only the first N")
+    p_conv.set_defaults(func=cmd_convert)
 
     args = parser.parse_args(argv)
     args.func(args)
