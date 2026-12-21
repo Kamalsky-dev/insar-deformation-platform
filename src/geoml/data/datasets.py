@@ -25,7 +25,9 @@ from geoml.data.transforms import PhaseAugment, encode_phase
 Sample = dict[str, object]
 
 
-def to_sample(phase: torch.Tensor, coherence: torch.Tensor, mask: torch.Tensor, label: int) -> Sample:
+def to_sample(
+    phase: torch.Tensor, coherence: torch.Tensor, mask: torch.Tensor, label: int
+) -> Sample:
     return {
         "inputs": {"phase": encode_phase(phase), "coherence": coherence.unsqueeze(0)},
         "mask": mask.float().unsqueeze(0),
@@ -40,12 +42,12 @@ class SyntheticInSARDataset(Dataset[Sample]):
         self,
         length: int,
         seed: int,
-        config: SyntheticConfig = SyntheticConfig(),
+        config: SyntheticConfig | None = None,
         augment: PhaseAugment | None = None,
     ) -> None:
         self.length = length
         self.seed = seed
-        self.config = config
+        self.config = config or SyntheticConfig()
         self.augment = augment
 
     def __len__(self) -> int:

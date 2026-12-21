@@ -128,7 +128,9 @@ def apply_overrides(doc: dict[str, Any], overrides: list[str]) -> dict[str, Any]
     return doc
 
 
-def load_config(path: str | Path | None = None, overrides: list[str] | None = None) -> ExperimentConfig:
+def load_config(
+    path: str | Path | None = None, overrides: list[str] | None = None
+) -> ExperimentConfig:
     doc: dict[str, Any] = {}
     if path is not None:
         doc = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}

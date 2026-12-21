@@ -34,7 +34,9 @@ def fractal_noise(size: int, beta: float, rng: np.random.Generator) -> np.ndarra
     k = np.sqrt(kx[None, :] ** 2 + kx[:, None] ** 2)
     k[0, 0] = np.inf  # drop the DC component
     amplitude = k ** (-beta / 2.0)
-    spectrum = amplitude * (rng.standard_normal((size, size)) + 1j * rng.standard_normal((size, size)))
+    spectrum = amplitude * (
+        rng.standard_normal((size, size)) + 1j * rng.standard_normal((size, size))
+    )
     field_ = np.fft.ifft2(spectrum).real
     return (field_ - field_.mean()) / (field_.std() + 1e-12)
 
@@ -91,7 +93,9 @@ class SyntheticSample:
     params: dict[str, float]
 
 
-def generate_sample(rng: np.random.Generator, cfg: SyntheticConfig = SyntheticConfig()) -> SyntheticSample:
+def generate_sample(
+    rng: np.random.Generator, cfg: SyntheticConfig = SyntheticConfig()
+) -> SyntheticSample:
     n = cfg.size
     has_deformation = bool(rng.random() < cfg.p_deformation)
     params: dict[str, float] = {}
@@ -108,7 +112,9 @@ def generate_sample(rng: np.random.Generator, cfg: SyntheticConfig = SyntheticCo
         sign = rng.choice([-1.0, 1.0])  # inflation or deflation
         los = sign * los / np.abs(los).max() * n_fringes * SENTINEL1_WAVELENGTH_M / 2.0
         deformation_phase = -4.0 * np.pi / SENTINEL1_WAVELENGTH_M * los
-        params.update(x0_m=x0, y0_m=y0, depth_m=depth, fringes=n_fringes * sign, heading_deg=heading)
+        params.update(
+            x0_m=x0, y0_m=y0, depth_m=depth, fringes=n_fringes * sign, heading_deg=heading
+        )
 
     atmosphere_std = rng.uniform(*cfg.atmosphere_std_rad)
     atmosphere = atmosphere_std * fractal_noise(n, cfg.atmosphere_beta, rng)
@@ -118,7 +124,9 @@ def generate_sample(rng: np.random.Generator, cfg: SyntheticConfig = SyntheticCo
     ramp = ramp_x * grid[None, :] + ramp_y * grid[:, None]
 
     lo, hi = cfg.coherence_range
-    coherence = lo + (hi - lo) / (1.0 + np.exp(-1.5 * fractal_noise(n, 3.0, rng) - rng.uniform(-0.5, 1.5)))
+    coherence = lo + (hi - lo) / (
+        1.0 + np.exp(-1.5 * fractal_noise(n, 3.0, rng) - rng.uniform(-0.5, 1.5))
+    )
     looks = rng.integers(cfg.looks[0], cfg.looks[1] + 1)
     # Cramer-Rao bound on interferometric phase spread, clipped for very low coherence.
     sigma = np.sqrt(1.0 - coherence**2) / (coherence * np.sqrt(2.0 * looks))

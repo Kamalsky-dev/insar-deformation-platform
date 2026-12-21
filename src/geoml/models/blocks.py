@@ -69,7 +69,9 @@ class TransformerBlock(nn.Module):
         hidden = int(dim * mlp_ratio)
         self.mlp = nn.Sequential(nn.Linear(dim, hidden), nn.GELU(), nn.Linear(hidden, dim))
 
-    def forward(self, x: torch.Tensor, key_padding_mask: torch.Tensor | None = None) -> torch.Tensor:
+    def forward(
+        self, x: torch.Tensor, key_padding_mask: torch.Tensor | None = None
+    ) -> torch.Tensor:
         h = self.norm1(x)
         x = x + self.attn(h, h, h, key_padding_mask=key_padding_mask, need_weights=False)[0]
         return x + self.mlp(self.norm2(x))

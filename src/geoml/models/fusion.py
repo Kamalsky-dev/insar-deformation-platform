@@ -129,11 +129,18 @@ class MultiBranchFusionNet(nn.Module):
         )
         self.decoder = FPNDecoder(w, cfg.decoder_dim)
         self.pool = AttentionPool(w[3], cfg.fusion_heads)
-        self.cls_head = nn.Sequential(nn.Linear(w[3], w[3]), nn.GELU(), nn.Linear(w[3], cfg.num_classes))
+        self.cls_head = nn.Sequential(
+            nn.Linear(w[3], w[3]), nn.GELU(), nn.Linear(w[3], cfg.num_classes)
+        )
 
-    def _presence(self, inputs: dict[str, torch.Tensor], batch: int, device: torch.device) -> torch.Tensor:
+    def _presence(
+        self, inputs: dict[str, torch.Tensor], batch: int, device: torch.device
+    ) -> torch.Tensor:
         present = torch.stack(
-            [torch.full((batch,), name in inputs, dtype=torch.bool, device=device) for name in self.modalities],
+            [
+                torch.full((batch,), name in inputs, dtype=torch.bool, device=device)
+                for name in self.modalities
+            ],
             dim=1,
         )
         if self.training and self.cfg.modality_dropout > 0:
@@ -143,7 +150,9 @@ class MultiBranchFusionNet(nn.Module):
         return present
 
     def forward(self, inputs: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-        missing_required = [m for m, r in zip(self.modalities, self.required, strict=True) if r and m not in inputs]
+        missing_required = [
+            m for m, r in zip(self.modalities, self.required, strict=True) if r and m not in inputs
+        ]
         if missing_required:
             raise KeyError(f"required modalities missing from inputs: {missing_required}")
         ref = next(inputs[m] for m in self.modalities if m in inputs)

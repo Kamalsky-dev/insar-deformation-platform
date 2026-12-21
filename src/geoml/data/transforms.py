@@ -47,7 +47,9 @@ class PhaseAugment:
     def _rand(self) -> float:
         return float(torch.rand((), generator=self.generator))
 
-    def __call__(self, fields: dict[str, torch.Tensor], phase_key: str = "phase") -> dict[str, torch.Tensor]:
+    def __call__(
+        self, fields: dict[str, torch.Tensor], phase_key: str = "phase"
+    ) -> dict[str, torch.Tensor]:
         """`fields` maps names to [H, W] tensors. Returns a new dict."""
         out = dict(fields)
         if self._rand() < self.p_flip:
