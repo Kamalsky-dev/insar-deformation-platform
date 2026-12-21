@@ -150,6 +150,7 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
     out_dir = Path(cfg.train.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     best_path = out_dir / "best.pt"
+    best_path.unlink(missing_ok=True)  # never reload a checkpoint from an earlier run
     tracker = Tracker(cfg.tracking)
     tags = {
         "device": torch.cuda.get_device_name(device) if device.type == "cuda" else "cpu",
@@ -209,8 +210,9 @@ def train(cfg: ExperimentConfig) -> dict[str, float]:
             log.info("epoch %d  val %s", epoch, {k: round(v, 4) for k, v in val.items()})
 
             score = val[select]
-            if np.isfinite(score) and score > best_score:
-                best_score = score
+            improved = bool(np.isfinite(score) and score > best_score)
+            if improved or not best_path.exists():
+                best_score = score if improved else best_score
                 torch.save(
                     {"model": model.state_dict(), "config": cfg.model_dump(mode="json")}, best_path
                 )
