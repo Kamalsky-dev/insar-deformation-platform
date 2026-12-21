@@ -15,12 +15,25 @@ part (real data) first, so serving and scaling are built around a model that wor
 
 ## Phase 2: real data
 
-- [ ] Download script for Hephaestus annotations and cropped patches (Dropbox links in the
-      upstream README; size to be checked before download)
-- [ ] Hephaestus dataset adapter: interferogram, coherence, polygon masks, labels
-- [ ] Convert to a Zarr datacube with xarray; read from local disk or S3
-- [ ] Handle class imbalance (most interferograms show no deformation)
+- [x] `geoml download hephaestus`: annotations (11.7 MB), split (3.4 MB), cropped patches
+      (11.9 GB), resumable. The 100 GB raw archive is listed but not fetched by default.
+- [x] `geoml convert hephaestus`: archive read in place, one sharded Zarr v3 datacube
+- [x] Class imbalance: balanced sampling, AUPRC for model selection, threshold tuned on val
 - [ ] One main training run; compare once with the numbers published in the paper
+
+What the data turned out to be: the cropped patches are RGB renderings of wrapped phase
+(LiCSAR palette, 8 levels per colour channel, white for no data) and come **without
+coherence**. Turning the colours back into phase is lossy and fails on patches that overlay
+amplitude, so the model takes the RGB image as a 3-channel input, as the paper's baselines do.
+
+## Phase 2b: true phase and coherence from LiCSAR
+
+The annotation files name each interferogram by LiCSAR frame and dates, and give the
+deformation polygons in full-frame pixels. LiCSAR publishes the matching wrapped-phase and
+coherence GeoTIFFs over HTTP. Fetching those for the labelled interferograms (plus a sample
+of negatives) gives true phase, coherence and georeferencing, so the phase-aware
+augmentations, the multi-modal fusion and a DEM input all apply to real data. This is
+also the natural place for xarray and rioxarray: per-frame `time x y x x` stacks.
 
 ## Phase 3: serving
 
