@@ -14,10 +14,10 @@ coverage.xml
 htmlcov/
 
 # Data and artifacts: never commit these, they live in object storage
-data/
-!data/README.md
-artifacts/
-checkpoints/
+/data/
+!/data/README.md
+/artifacts/
+/checkpoints/
 *.ckpt
 *.pt
 *.onnx
