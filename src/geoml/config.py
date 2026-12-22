@@ -30,6 +30,9 @@ class DataConfig(_Strict):
     # Input normalisation for RGB data: the dataset's own band statistics, or the
     # ImageNet mean and std that ImageNet-pretrained encoders expect.
     normalize: Literal["dataset", "imagenet"] = "dataset"
+    # LiCSAR datacube only: which inputs each sample carries ("phase", "coherence",
+    # "insar" for the RGB preview). They must match the model's modality names.
+    inputs: list[str] = Field(default_factory=lambda: ["phase", "coherence"])
     seed: int = 0
 
     @field_validator("image_size")

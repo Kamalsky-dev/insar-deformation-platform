@@ -1,0 +1,44 @@
+# Baseline: the RGB preview of each window, as Hephaestus gives it. Same windows, model and
+# schedule as licsar-phase.yaml; only the input differs.
+#
+# Prepare the data first (under an hour; resumable):
+#   geoml download licsar
+#   geoml convert licsar
+task: insar_deformation
+
+data:
+  kind: licsar
+  root: data/licsar/licsar.zarr
+  image_size: 384        # 768 x 768 LiCSAR pixels multilooked 2x: 384 px at about 200 m
+  augment: true
+  normalize: imagenet    # applies to the RGB input only
+  inputs: [insar]       # the LiCSAR PNG preview, resampled onto the same grid
+
+model:
+  name: multibranch_fusion
+  encoder: resnet18.tv_in1k
+  pretrained: true
+  modalities:
+    - {name: insar, channels: 3, required: true}
+  fusion_heads: 8
+  fusion_depth: 1
+  modality_dropout: 0.0
+
+loss:
+  cls_weight: 1.0
+  seg_weight: 1.0
+
+train:
+  epochs: 20
+  batch_size: 32
+  lr: 1.0e-3
+  backbone_lr_scale: 0.1
+  weight_decay: 0.05
+  num_workers: 6
+  select_metric: auprc
+  evaluate_test: true
+
+tracking:
+  experiment: insar-deformation-licsar
+  run_name: licsar-rgb-resnet18
+  register_model_as: insar-deformation-licsar

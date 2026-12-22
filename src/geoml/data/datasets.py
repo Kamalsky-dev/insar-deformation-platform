@@ -87,9 +87,21 @@ def _build_hephaestus(cfg: DataConfig, split: str) -> Dataset[Sample]:
     return HephaestusDataset(cfg.root, split, augment=augment, normalize=cfg.normalize)
 
 
+def _build_licsar(cfg: DataConfig, split: str) -> Dataset[Sample]:
+    from geoml.data.licsar import LicsarDataset
+
+    if not cfg.root:
+        raise ValueError("data.root must point to the LiCSAR Zarr store")
+    augment = PhaseAugment() if (split == "train" and cfg.augment) else None
+    return LicsarDataset(
+        cfg.root, split, inputs=tuple(cfg.inputs), augment=augment, normalize=cfg.normalize
+    )
+
+
 DATASETS: dict[str, Callable[[DataConfig, str], Dataset[Sample]]] = {
     "synthetic": _build_synthetic,
     "hephaestus": _build_hephaestus,
+    "licsar": _build_licsar,
 }
 
 

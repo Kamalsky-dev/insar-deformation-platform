@@ -49,25 +49,80 @@ def cmd_train(args: argparse.Namespace) -> None:
     print(json.dumps(metrics, indent=2))
 
 
+HEPHAESTUS_DOWNLOADS = Path("data/hephaestus/downloads")
+LICSAR_DIR = Path("data/licsar")
+
+
 def cmd_download(args: argparse.Namespace) -> None:
+    if args.dataset == "licsar":
+        from geoml.data.licsar import fetch_licsar
+
+        fetch_licsar(
+            HEPHAESTUS_DOWNLOADS / "annotations_hephaestus.zip",
+            HEPHAESTUS_DOWNLOADS / "train_test_split.json",
+            args.dest or LICSAR_DIR,
+            train_negatives=args.train_negatives,
+            heldout_negatives=args.heldout_negatives,
+            workers=args.workers,
+            limit=args.limit,
+        )
+        return
     from geoml.data.download import download_dataset
 
-    for path in download_dataset(args.dataset, args.parts, args.dest):
+    for path in download_dataset(args.dataset, args.parts, args.dest or HEPHAESTUS_DOWNLOADS):
         print(f"ok {path}")
 
 
 def cmd_convert(args: argparse.Namespace) -> None:
+    if args.dataset == "licsar":
+        from geoml.data.licsar import convert_licsar
+
+        out = args.out or LICSAR_DIR / "licsar.zarr"
+        convert_licsar(args.src or LICSAR_DIR, out)
+        print(f"wrote {out}")
+        return
     from geoml.data.hephaestus import convert_hephaestus
 
-    src = args.src
+    src = args.src or HEPHAESTUS_DOWNLOADS
+    out = args.out or Path("data/hephaestus/hephaestus.zarr")
     convert_hephaestus(
         src / "Hephaestus_Classification.zip",
         src / "train_test_split.json",
-        args.out,
+        out,
         workers=args.workers,
         limit=args.limit,
     )
-    print(f"wrote {args.out}")
+    print(f"wrote {out}")
+
+
+def cmd_licsar_preview(args: argparse.Namespace) -> None:
+    """Rows of preview | phase | coherence with the mask outline, to check alignment."""
+    import zarr
+    from PIL import Image
+
+    from geoml.data.licsar import phase_to_rgb
+
+    root = zarr.open_group(str(args.store), mode="r")
+    labels = root["label"][:]
+    rng = np.random.default_rng(args.seed)
+    pool = np.flatnonzero(labels == 1) if args.positives else np.arange(labels.size)
+    rows = []
+    for j in np.sort(rng.choice(pool, size=min(args.n, pool.size), replace=False)):
+        mask = np.asarray(root["mask"][j]) > 0
+        edge = mask & ~(
+            np.roll(mask, 1, 0) & np.roll(mask, -1, 0) & np.roll(mask, 1, 1) & np.roll(mask, -1, 1)
+        )
+        coh = np.repeat(np.asarray(root["coherence"][j])[..., None], 3, axis=-1)
+        tiles = [
+            np.asarray(root["insar"][j]).copy(),
+            phase_to_rgb(np.asarray(root["phase"][j], dtype=np.float32)),
+            coh,
+        ]
+        for t in tiles:
+            t[edge] = 255
+        rows.append(np.concatenate(tiles, axis=1))
+    Image.fromarray(np.concatenate(rows, axis=0)).save(args.out)
+    print(f"wrote {args.out}: columns are LiCSAR preview, wrapped phase, coherence")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -90,18 +145,30 @@ def main(argv: list[str] | None = None) -> None:
     p_prev.set_defaults(func=cmd_synth_preview)
 
     p_dl = sub.add_parser("download", help="download a public dataset (resumable)")
-    p_dl.add_argument("dataset", choices=["hephaestus"])
+    p_dl.add_argument("dataset", choices=["hephaestus", "licsar"])
     p_dl.add_argument("--parts", nargs="+", default=["annotations", "split", "patches"])
-    p_dl.add_argument("--dest", type=Path, default=Path("data/hephaestus/downloads"))
+    p_dl.add_argument("--dest", type=Path, default=None)
+    p_dl.add_argument("--train-negatives", type=int, default=2500, help="licsar only")
+    p_dl.add_argument("--heldout-negatives", type=int, default=1500, help="licsar only")
+    p_dl.add_argument("--workers", type=int, default=16, help="licsar only: parallel reads")
+    p_dl.add_argument("--limit", type=int, default=None, help="licsar only: fetch the first N")
     p_dl.set_defaults(func=cmd_download)
 
-    p_conv = sub.add_parser("convert", help="convert the Hephaestus patch archive to Zarr")
-    p_conv.add_argument("dataset", choices=["hephaestus"])
-    p_conv.add_argument("--src", type=Path, default=Path("data/hephaestus/downloads"))
-    p_conv.add_argument("--out", type=Path, default=Path("data/hephaestus/hephaestus.zarr"))
+    p_conv = sub.add_parser("convert", help="convert downloaded data to a Zarr datacube")
+    p_conv.add_argument("dataset", choices=["hephaestus", "licsar"])
+    p_conv.add_argument("--src", type=Path, default=None)
+    p_conv.add_argument("--out", type=Path, default=None)
     p_conv.add_argument("--workers", type=int, default=8)
     p_conv.add_argument("--limit", type=int, default=None, help="convert only the first N")
     p_conv.set_defaults(func=cmd_convert)
+
+    p_lp = sub.add_parser("licsar-preview", help="render LiCSAR windows with their masks")
+    p_lp.add_argument("--store", type=Path, default=LICSAR_DIR / "licsar.zarr")
+    p_lp.add_argument("--out", type=Path, default=Path("licsar_preview.png"))
+    p_lp.add_argument("--n", type=int, default=6)
+    p_lp.add_argument("--seed", type=int, default=0)
+    p_lp.add_argument("--positives", action="store_true", help="only windows with deformation")
+    p_lp.set_defaults(func=cmd_licsar_preview)
 
     args = parser.parse_args(argv)
     args.func(args)
