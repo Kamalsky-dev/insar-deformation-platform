@@ -18,6 +18,8 @@ satellite. Concentric fringes around a volcano often mean magma moving undergrou
 model reads wrapped phase and coherence and returns two things: a score for whether there
 is deformation, and a per-pixel map of where it is.
 
+![Network architecture: phase and coherence each go through a ResNet-18 encoder, are fused at four scales (concatenation at strides 4 and 8, cross-modal attention at 16 and 32), and feed an FPN mask decoder and an attention-pooled window score](web/img/architecture.svg)
+
 - **Data:** expert labels from [Hephaestus](https://github.com/Orion-AI-Lab/Hephaestus)
   (Bountos et al., CVPR EarthVision 2022): 19,919 annotated interferograms over 44
   volcanoes. The project re-reads the true phase and coherence for those labels from the

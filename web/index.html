@@ -98,6 +98,12 @@
       <li><b>Network.</b> Two ResNet-18 encoders, one for phase and one for coherence, fused with cross-modal attention. It has two heads: a tile score and a per-pixel mask. Trained on expert labels from the Hephaestus dataset, tested on frames it never saw.</li>
       <li><b>In the browser.</b> The PyTorch model is exported to ONNX, quantized to int8 with calibration on training tiles, and run by ONNX Runtime Web in a background thread.</li>
     </ol>
+    <figure class="arch">
+      <div class="arch-scroll">
+        <a href="img/architecture.svg" target="_blank" rel="noopener"><img src="img/architecture.svg" width="1200" height="948" loading="lazy" alt="Network architecture. Wrapped phase, as sine and cosine, and coherence each go through an ImageNet-pretrained ResNet-18 encoder. Their feature maps are fused at strides 4 and 8 by concatenation and a 1x1 convolution, and at strides 16 and 32 by joint self-attention over tokens of both modalities followed by a per-pixel softmax gate. An FPN decoder produces the per-pixel deformation mask, and attention pooling with an MLP head gives the window score."></a>
+      </div>
+      <figcaption>The network, on a held-out Kīlauea test window. Click to open the diagram full size.</figcaption>
+    </figure>
   </section>
 
   <section id="results" class="wrap panel">

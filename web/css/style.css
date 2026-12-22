@@ -119,3 +119,8 @@ tr.ship td { background: rgba(255, 157, 46, 0.08); }
   select, input, select#pair, input[type="file"] { min-width: 0; width: 100%; }
   input[type="checkbox"] { width: auto; }
 }
+
+.arch { margin: 24px 0 0; }
+.arch-scroll { overflow-x: auto; border-radius: var(--radius); }
+.arch img { display: block; width: 100%; height: auto; min-width: 720px; border-radius: var(--radius); }
+.arch figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 8px; }
