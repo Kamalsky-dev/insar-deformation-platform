@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>geoml: volcanic deformation in InSAR, in your browser</title>
+  <meta name="description" content="A deep-learning model that finds volcanic ground deformation in Sentinel-1 interferograms, running entirely in the browser on real LiCSAR data.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23ff9d2e' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%2300e5ff' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='2.5' fill='%23ff9d2e'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#">geoml</a>
+      <nav>
+        <a href="#live">Try it</a>
+        <a href="#gallery">Test examples</a>
+        <a href="#how">How it works</a>
+        <a href="#results">Results</a>
+        <a href="https://github.com/Kamalsky-dev/insar-deformation-platform">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero wrap">
+    <h1>Finding volcanic ground deformation in satellite radar, in your browser</h1>
+    <p class="lede">
+      Pick a real Sentinel-1 interferogram from the LiCSAR archive. Your browser downloads it,
+      and a neural network, quantized to 8 bits and running on WebAssembly, maps where the
+      ground is moving. No server, no GPU: everything happens on this page.
+    </p>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section id="live" class="wrap panel">
+    <h2>Try it on a full interferogram</h2>
+    <p class="muted">
+      These pairs are from the held-out test frames: the model never saw them in training.
+      Each one is about 11 MB, fetched straight from the
+      <a href="https://data.ceda.ac.uk/neodc/comet/data/licsar_products">CEDA archive</a>.
+    </p>
+    <div class="controls">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-tab="pick" role="tab">Test pairs</button>
+        <button class="tab" data-tab="custom" role="tab">Any LiCSAR pair</button>
+        <button class="tab" data-tab="upload" role="tab">Your files</button>
+      </div>
+      <div class="tab-body" data-body="pick">
+        <label>Frame <select id="frame"></select></label>
+        <label>Interferogram <select id="pair"></select></label>
+      </div>
+      <div class="tab-body hidden" data-body="custom">
+        <label>Frame ID <input id="c-frame" placeholder="087D_07004_060904" spellcheck="false"></label>
+        <label>First date <input id="c-primary" placeholder="20190313" inputmode="numeric"></label>
+        <label>Second date <input id="c-secondary" placeholder="20190921" inputmode="numeric"></label>
+        <p class="hint">Any frame and pair listed on the
+          <a href="https://comet.nerc.ac.uk/comet-volcano-portal/">COMET volcano portal</a>.
+          Frames outside the test set may have been used in training.</p>
+      </div>
+      <div class="tab-body hidden" data-body="upload">
+        <label>Phase <input type="file" id="u-phase" accept=".tif,.tiff"></label>
+        <label>Coherence <input type="file" id="u-coh" accept=".tif,.tiff"></label>
+        <p class="hint">LiCSAR <code>*.geo.diff_pha.tif</code> and <code>*.geo.cc.tif</code>. Files stay on your computer.</p>
+      </div>
+      <div class="run-row">
+        <button id="run" class="primary">Run the model</button>
+        <div class="progress" id="progress" hidden>
+          <div class="bar"><span id="bar"></span></div>
+          <span id="stage"></span>
+        </div>
+      </div>
+    </div>
+    <div class="live-grid">
+      <div id="map" class="map"></div>
+      <aside class="verdict" id="verdict">
+        <p class="muted">Results appear here. The first run also downloads the model (<span id="model-size">27 MB</span>, cached afterwards).</p>
+      </aside>
+    </div>
+  </section>
+
+  <section id="gallery" class="wrap panel">
+    <h2>Test-set examples</h2>
+    <p class="muted" id="gallery-intro"></p>
+    <div class="legend">
+      <label><input type="checkbox" id="show-model" checked> <span class="swatch heat"></span> model probability, white line at the decision threshold</label>
+      <label><input type="checkbox" id="show-expert" checked> <span class="swatch expert"></span> expert outline (Hephaestus)</label>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="how" class="wrap panel">
+    <h2>How it works</h2>
+    <ol class="pipeline">
+      <li><b>Interferogram.</b> Sentinel-1 radar images of the same place taken days apart are combined into an interferogram. Each colour cycle (a fringe) is about 2.8 cm of ground motion towards or away from the satellite. LiCSAR produces these for volcanoes worldwide.</li>
+      <li><b>Same preparation as training.</b> 2 × 2 complex multilooking, phase as sine and cosine, coherence standardised with the training statistics. The page runs the same steps as the Python code, ported line by line.</li>
+      <li><b>Tiles.</b> The frame is cut into 384-pixel tiles (about 85 km) that overlap by 64 pixels. Each tile goes through the network, and the per-pixel maps are blended back together with weights that fade towards tile edges.</li>
+      <li><b>Network.</b> Two ResNet-18 encoders, one for phase and one for coherence, fused with cross-modal attention. It has two heads: a tile score and a per-pixel mask. Trained on expert labels from the Hephaestus dataset, tested on frames it never saw.</li>
+      <li><b>In the browser.</b> The PyTorch model is exported to ONNX, quantized to int8 with calibration on training tiles, and run by ONNX Runtime Web in a background thread.</li>
+    </ol>
+  </section>
+
+  <section id="results" class="wrap panel">
+    <h2>Results and quantization</h2>
+    <p class="muted" id="results-intro"></p>
+    <div class="table-wrap"><table id="metrics"></table></div>
+    <h3>Limitations</h3>
+    <ul class="limits">
+      <li>Tested on three Sentinel-1 frames (Hawaiʻi and two over the Campi Flegrei / Vesuvius area). Most test positives are from Hawaiʻi.</li>
+      <li>One training run with one seed, so there are no confidence intervals yet. Treat differences of a point or two as noise.</li>
+      <li>Atmospheric delays can look like deformation. One wrapped interferogram cannot always tell them apart, and a time series of interferograms would help.</li>
+      <li>A research demo, not a warning system. Use the volcano observatories' official information for hazard decisions.</li>
+    </ul>
+  </section>
+
+  <footer class="wrap foot">
+    <p>
+      Interferograms: <a href="https://comet.nerc.ac.uk/COMET-LiCS-portal/">COMET LiCSAR</a> (Lazecký et al., 2020),
+      containing modified Copernicus Sentinel-1 data, served by <a href="https://www.ceda.ac.uk/">CEDA</a>.
+      Labels: <a href="https://github.com/Orion-AI-Lab/Hephaestus">Hephaestus</a> (Bountos et al., CVPR Workshops 2022).
+      Inference: <a href="https://onnxruntime.ai/">ONNX Runtime Web</a>; maps: <a href="https://leafletjs.com/">Leaflet</a>.
+    </p>
+    <p>Source code, training and evaluation: <a href="https://github.com/Kamalsky-dev/insar-deformation-platform">github.com/Kamalsky-dev/insar-deformation-platform</a></p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

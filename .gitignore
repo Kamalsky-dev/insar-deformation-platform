@@ -22,6 +22,7 @@ htmlcov/
 *.ckpt
 *.pt
 *.onnx
+!/web/model/model.onnx
 *.zarr/
 
 # MLflow local store
@@ -43,3 +44,6 @@ Thumbs.db
 # Secrets
 .env
 *.env.local
+
+# Local assistant and editor settings
+.claude/

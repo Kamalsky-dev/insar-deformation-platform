@@ -1,0 +1,56 @@
+{
+  "format": "geoml-onnx-v1",
+  "task": "insar_deformation",
+  "run_name": "licsar-phase-coherence-resnet18",
+  "inputs": [
+    {
+      "name": "phase",
+      "channels": 2,
+      "required": true
+    },
+    {
+      "name": "coherence",
+      "channels": 1,
+      "required": false
+    }
+  ],
+  "outputs": {
+    "cls_logits": "[batch, 2]; softmax, column 1 is P(deformation in the window)",
+    "seg_logits": "[batch, 1, h, w]; sigmoid gives P(deformation) per pixel"
+  },
+  "preprocessing": {
+    "phase": {
+      "from": "wrapped phase, radians",
+      "encoding": "sin_cos"
+    },
+    "coherence": {
+      "from": "coherence, uint8 0-255 (0 = no data)",
+      "scale": 255.0,
+      "mean": 0.18711954355239868,
+      "std": 0.26894327998161316
+    }
+  },
+  "tile": 384,
+  "size_multiple": 32,
+  "multilook": 2,
+  "pixel_size_note": "LiCSAR pixels (0.001 deg) multilooked by `multilook`",
+  "threshold": 0.8464508652687073,
+  "threshold_note": "tuned for F1 on val; used for the window decision and the mask",
+  "parity_max_abs_diff": 5.7220458984375e-06,
+  "opset": 18,
+  "quantization": "int8",
+  "test_metrics": {
+    "size_mb": 25.8,
+    "seconds_per_tile_1_thread": 0.128,
+    "max_abs_prob_diff_vs_fp32": 0.20616492629051208,
+    "decisions_changed_vs_fp32": 6,
+    "accuracy": 0.9287,
+    "precision": 0.8333,
+    "recall": 0.7095,
+    "f1": 0.7664,
+    "seg_iou": 0.4233,
+    "auroc": 0.9245,
+    "auprc": 0.8404,
+    "threshold": 0.8465
+  }
+}

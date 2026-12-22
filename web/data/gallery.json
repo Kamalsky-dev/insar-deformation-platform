@@ -1,0 +1,188 @@
+{
+ "summary": {
+  "windows": 898,
+  "positives": 148,
+  "true_positives": 105,
+  "false_negatives": 43,
+  "false_positives": 21,
+  "true_negatives": 729,
+  "threshold": 0.8464508652687073
+ },
+ "items": [
+  {
+   "uid": 6950,
+   "frame": "087D_07004_060904",
+   "region": "Hawaiʻi: Kīlauea and Mauna Loa",
+   "primary": "20201220",
+   "secondary": "20210113",
+   "label": 1,
+   "types": [
+    "Sill"
+   ],
+   "probability": 0.9964,
+   "detected": true,
+   "iou": 0.847,
+   "outcome": "hit",
+   "center": [
+    19.2266,
+    -155.3691
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 16311,
+   "frame": "124D_04854_171313",
+   "region": "Southern Italy: Campi Flegrei and Vesuvius",
+   "primary": "20200930",
+   "secondary": "20210305",
+   "label": 1,
+   "types": [
+    "Spheroid"
+   ],
+   "probability": 0.9895,
+   "detected": true,
+   "iou": 0.601,
+   "outcome": "hit",
+   "center": [
+    40.7052,
+    14.1454
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 6948,
+   "frame": "087D_07004_060904",
+   "region": "Hawaiʻi: Kīlauea and Mauna Loa",
+   "primary": "20201220",
+   "secondary": "20210101",
+   "label": 1,
+   "types": [
+    "Mogi"
+   ],
+   "probability": 0.9068,
+   "detected": true,
+   "iou": 0.801,
+   "outcome": "hit",
+   "center": [
+    19.5716,
+    -155.4381
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 6230,
+   "frame": "087D_07004_060904",
+   "region": "Hawaiʻi: Kīlauea and Mauna Loa",
+   "primary": "20180710",
+   "secondary": "20180722",
+   "label": 1,
+   "types": [
+    "Sill"
+   ],
+   "probability": 0.9881,
+   "detected": true,
+   "iou": 0.792,
+   "outcome": "hit",
+   "center": [
+    19.2016,
+    -155.3591
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 6199,
+   "frame": "087D_07004_060904",
+   "region": "Hawaiʻi: Kīlauea and Mauna Loa",
+   "primary": "20180610",
+   "secondary": "20180902",
+   "label": 1,
+   "types": [
+    "Dyke",
+    "Sill"
+   ],
+   "probability": 0.9972,
+   "detected": true,
+   "iou": 0.747,
+   "outcome": "hit",
+   "center": [
+    19.2546,
+    -155.0221
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 4530,
+   "frame": "022D_04826_121209",
+   "region": "Central Italy: Campi Flegrei, Vesuvius, Colli Albani",
+   "primary": "20201216",
+   "secondary": "20210220",
+   "label": 1,
+   "types": [
+    "Spheroid"
+   ],
+   "probability": 0.066,
+   "detected": false,
+   "iou": 0.0,
+   "outcome": "missed",
+   "center": [
+    40.7507,
+    14.3346
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 6303,
+   "frame": "087D_07004_060904",
+   "region": "Hawaiʻi: Kīlauea and Mauna Loa",
+   "primary": "20180926",
+   "secondary": "20190313",
+   "label": 0,
+   "types": [],
+   "probability": 0.9957,
+   "detected": true,
+   "iou": null,
+   "outcome": "false alarm",
+   "center": [
+    19.4846,
+    -154.9301
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 16057,
+   "frame": "124D_04854_171313",
+   "region": "Southern Italy: Campi Flegrei and Vesuvius",
+   "primary": "20190415",
+   "secondary": "20190427",
+   "label": 0,
+   "types": [],
+   "probability": 0.0147,
+   "detected": false,
+   "iou": null,
+   "outcome": "correctly quiet",
+   "center": [
+    40.7622,
+    14.1454
+   ],
+   "km": 85.2
+  },
+  {
+   "uid": 15527,
+   "frame": "124D_04854_171313",
+   "region": "Southern Italy: Campi Flegrei and Vesuvius",
+   "primary": "20160313",
+   "secondary": "20160325",
+   "label": 0,
+   "types": [],
+   "probability": 0.0015,
+   "detected": false,
+   "iou": null,
+   "outcome": "correctly quiet",
+   "center": [
+    40.9532,
+    14.2984
+   ],
+   "km": 85.2
+  }
+ ]
+}

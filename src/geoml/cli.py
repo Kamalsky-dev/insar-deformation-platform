@@ -132,6 +132,33 @@ def cmd_export(args: argparse.Namespace) -> None:
     print(f"wrote {out / 'model.onnx'} and {out / 'model.json'}")
 
 
+def cmd_quantize(args: argparse.Namespace) -> None:
+    from geoml.serving.quantize import quantize_and_report
+
+    report = quantize_and_report(args.model, args.store, args.out, split=args.split)
+    print(f"{report['windows']} {report['split']} windows, threshold {report['threshold']:.3f}")
+    cols = (
+        "size_mb",
+        "seconds_per_tile_1_thread",
+        "f1",
+        "auroc",
+        "auprc",
+        "seg_iou",
+        "max_abs_prob_diff_vs_fp32",
+        "decisions_changed_vs_fp32",
+    )
+    print("variant".ljust(14) + "".join(c[:12].rjust(14) for c in cols))
+    for name, v in report["variants"].items():
+        print(name.ljust(14) + "".join(f"{v[c]:>14.4g}" for c in cols))
+
+
+def cmd_demo(args: argparse.Namespace) -> None:
+    from geoml.demo import build_demo
+
+    build_demo(args.model, args.store, LICSAR_DIR / "manifest.json", args.report, args.web)
+    print(f"demo assets written to {args.web}")
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
 
@@ -189,6 +216,20 @@ def main(argv: list[str] | None = None) -> None:
     p_exp.add_argument("--checkpoint", type=Path, default=Path("artifacts/best.pt"))
     p_exp.add_argument("--out", type=Path, default=Path("models/insar-licsar"))
     p_exp.set_defaults(func=cmd_export)
+
+    p_q = sub.add_parser("quantize", help="fp16 and int8 variants, compared on the test set")
+    p_q.add_argument("--model", type=Path, default=Path("models/insar-licsar"))
+    p_q.add_argument("--store", type=Path, default=LICSAR_DIR / "licsar.zarr")
+    p_q.add_argument("--out", type=Path, default=Path("models"))
+    p_q.add_argument("--split", default="test", choices=["val", "test"])
+    p_q.set_defaults(func=cmd_quantize)
+
+    p_demo = sub.add_parser("demo", help="build the browser demo's model, gallery and data")
+    p_demo.add_argument("--model", type=Path, default=Path("models/insar-licsar-int8"))
+    p_demo.add_argument("--store", type=Path, default=LICSAR_DIR / "licsar.zarr")
+    p_demo.add_argument("--report", type=Path, default=Path("models/quantization.json"))
+    p_demo.add_argument("--web", type=Path, default=Path("web"))
+    p_demo.set_defaults(func=cmd_demo)
 
     p_srv = sub.add_parser("serve", help="run the prediction API")
     p_srv.add_argument("--model", type=Path, default=Path("models/insar-licsar"))

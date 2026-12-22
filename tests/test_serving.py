@@ -153,3 +153,34 @@ def test_http_api(model_dir):
         assert 'geoml_predict_requests_total{endpoint="predict",outcome="ok"} 1.0' in text
         assert 'outcome="http_422"' in text
         assert "geoml_model_ready 1.0" in text
+
+
+def test_fp16_weights_and_int8_variants_stay_close(model_dir, tmp_path):
+    import onnxruntime as ort
+
+    from geoml.serving.quantize import fp16_weights, int8_static
+
+    rng = np.random.default_rng(2)
+
+    def feed(b):
+        return {
+            "phase": rng.standard_normal((b, 2, TILE, TILE)).astype(np.float32),
+            "coherence": rng.standard_normal((b, 1, TILE, TILE)).astype(np.float32),
+        }
+
+    src = model_dir / "model.onnx"
+    half = fp16_weights(src, tmp_path / "fp16" / "model.onnx")
+    int8 = int8_static(src, tmp_path / "int8" / "model.onnx", [feed(2) for _ in range(4)])
+    assert half.stat().st_size < 0.75 * src.stat().st_size  # graph overhead in a tiny model
+    assert int8.stat().st_size < 0.4 * src.stat().st_size
+
+    x = feed(3)
+    run = {
+        p: ort.InferenceSession(str(p), providers=["CPUExecutionProvider"]).run(None, x)
+        for p in (src, half, int8)
+    }
+    np.testing.assert_allclose(run[half][0], run[src][0], atol=1e-2)
+    assert all(
+        np.isfinite(o).all() and o.shape == r.shape
+        for o, r in zip(run[int8], run[src], strict=True)
+    )

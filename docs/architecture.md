@@ -61,6 +61,11 @@ Zarr is not used for single predictions: one map is one COG.
     OGC standard for "run a model on EO data as a service".
 - **Inference:** ONNX Runtime in the workers, so serving images need no PyTorch and can
   run on plain CPUs. A test checks that the ONNX and PyTorch outputs match.
+- **Browser demo, no server:** the int8 model (26 MB) is published with a static page on
+  GitHub Pages. A Web Worker fetches LiCSAR GeoTIFFs straight from CEDA (it sends CORS
+  headers), decodes them with geotiff.js, and runs the same multilook, tiling and feathered
+  stitching as the Python engine before ONNX Runtime Web (WebAssembly) scores each tile.
+  Hosting costs nothing because the visitor's CPU does the work.
 - **Scaling, one machine:** `docker compose up --scale worker=N`. Workers pull jobs from a
   Redis queue, so adding workers adds throughput.
 - **Scaling, a cluster:** the same images, deployed with a Helm chart. **KEDA** scales

@@ -1,5 +1,44 @@
 # Results
 
+## Quantization and the browser demo (2026-12-22)
+
+`geoml quantize` turns the exported phase + coherence model into two smaller variants and
+scores all three with the training metrics on the 898 held-out test windows, at the
+threshold tuned on val with the fp32 model (0.846):
+
+- **fp16 weights:** weights stored as float16 with a `Cast` back to float32 in the graph,
+  so the arithmetic stays float32 and the model runs on every ONNX Runtime backend.
+- **int8:** static post-training quantization in QDQ format with ONNX Runtime: int8 weights
+  per output channel, uint8 activations, ranges calibrated on 128 training windows (half
+  positive) with a moving-average min-max.
+
+| Variant | Size | Time / tile, 1 thread | F1 | AUROC | AUPRC | Seg IoU | Max \|Δ P\| vs fp32 | Decisions changed |
+|---|---|---|---|---|---|---|---|---|
+| fp32 | 102.2 MB | 254 ms | 0.759 | 0.923 | 0.838 | 0.422 | | |
+| fp16 weights | 51.6 MB | 260 ms | 0.759 | 0.923 | 0.838 | 0.422 | 0.002 | 0 of 898 |
+| int8 | 25.8 MB | 128 ms | 0.766 | 0.924 | 0.840 | 0.423 | 0.206 | 6 of 898 |
+
+Timing is one 384 x 384 tile, batch 1, ONNX Runtime 1.32 on one thread of a laptop CPU.
+
+What this shows:
+
+- **int8 costs nothing measurable.** Every metric moves by less than 0.01, far inside the
+  noise of 148 positives. The largest change in a window's score is 0.21, and 6 decisions
+  flip (0.7 %).
+- **int8 is 4x smaller and 2x faster**, because ONNX Runtime fuses the QDQ pairs into
+  integer convolutions. fp16 weights halve the download but not the compute.
+- The fp32 ONNX numbers match the PyTorch evaluation of the same checkpoint (F1 0.756,
+  AUPRC 0.838, IoU 0.426) up to float16 storage of the phase in the cube and bf16 autocast
+  in training-time evaluation.
+
+**The browser demo** ships the int8 model. On a full Hawaiʻi frame (2,796 x 2,553 pixels,
+20 tiles), ONNX Runtime Web on one WebAssembly thread takes 12 s on a laptop. Compared with
+the Python engine on the same files and model, the frame score agrees to 3e-9, tile scores
+to 0.004, and 2,815 against 2,813 of 1.78 million pixels are above the threshold: the int8
+kernels round slightly differently when the float inputs differ in the last bits.
+`tests/test_web.py` checks the JavaScript multilooking, tiling and blending weights against
+the Python with Node.
+
 ## LiCSAR windows: true phase and coherence against the RGB preview (2026-12-22)
 
 Data: `geoml download licsar` and `geoml convert licsar` (see

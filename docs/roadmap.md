@@ -59,6 +59,12 @@ code can now supply.
 - [x] FastAPI (`geoml serve`): `/predict` (JSON verdict and tile scores), `/predict/map`
       (Cloud-Optimized GeoTIFF of P(deformation)), `/healthz`, `/readyz`, `/model`,
       Prometheus `/metrics`. A full LiCSAR frame (2,553 x 2,796 pixels) takes about 2 s on CPU
+- [x] Quantization (`geoml quantize`): fp16 weights (52 MB) and static int8 QDQ with
+      per-channel weights (26 MB, 2x faster on one CPU thread), scored on the test windows:
+      no measurable loss, 6 of 898 decisions change
+- [x] Browser demo on GitHub Pages (`web/`, built by `geoml demo`): ONNX Runtime Web runs the
+      int8 model in a worker on LiCSAR GeoTIFFs fetched from CEDA, about 12 s per frame; the
+      JavaScript preprocessing is tested against the Python in CI
 - [ ] OGC API - Processes endpoint for frame-and-dates jobs (fetch from LiCSAR, run, store)
 - [ ] STAC items for each prediction, TiTiler for map tiles
 
