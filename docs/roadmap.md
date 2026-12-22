@@ -49,12 +49,18 @@ Not done: a DEM input, per-frame `time x y x x` stacks with rioxarray (natural w
 and self-supervised pretraining on unlabelled LiCSAR interferograms, which the same fetch
 code can now supply.
 
-## Phase 3: serving
+## Phase 3: serving (in progress)
 
-- [ ] ONNX export with a PyTorch/ONNX parity test
-- [ ] FastAPI: `/predict`, health and readiness probes, Prometheus `/metrics`
-- [ ] OGC API - Processes endpoint for area-and-dates jobs
-- [ ] COG outputs, STAC items for each prediction, TiTiler for map tiles
+- [x] ONNX export with a PyTorch/ONNX parity test (`geoml export`): dynamic batch and size,
+      a model card with preprocessing stats and the val-tuned threshold; parity 6e-6 on
+      the LiCSAR phase + coherence model
+- [x] ONNX Runtime engine: same preprocessing as training (tested against the dataset),
+      multilooking, overlapping tiles with feathered blending, so a whole frame works
+- [x] FastAPI (`geoml serve`): `/predict` (JSON verdict and tile scores), `/predict/map`
+      (Cloud-Optimized GeoTIFF of P(deformation)), `/healthz`, `/readyz`, `/model`,
+      Prometheus `/metrics`. A full LiCSAR frame (2,553 x 2,796 pixels) takes about 2 s on CPU
+- [ ] OGC API - Processes endpoint for frame-and-dates jobs (fetch from LiCSAR, run, store)
+- [ ] STAC items for each prediction, TiTiler for map tiles
 
 ## Phase 4: deployment and scaling
 

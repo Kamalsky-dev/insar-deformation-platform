@@ -37,9 +37,12 @@ geo = [
 serve = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",  # GeoTIFF uploads
     "onnx>=1.16",
+    "onnxscript>=0.2",          # torch.onnx exporter (dynamo)
     "onnxruntime>=1.19",
     "prometheus-client>=0.21",
+    "rasterio>=1.4",            # GeoTIFF in, Cloud-Optimized GeoTIFF out
 ]
 dev = [
     "pytest>=8.3",
@@ -47,6 +50,7 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "pre-commit>=3.8",
+    "httpx>=0.27",              # FastAPI TestClient
 ]
 
 [project.scripts]

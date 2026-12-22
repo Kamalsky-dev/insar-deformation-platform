@@ -125,6 +125,21 @@ def cmd_licsar_preview(args: argparse.Namespace) -> None:
     print(f"wrote {args.out}: columns are LiCSAR preview, wrapped phase, coherence")
 
 
+def cmd_export(args: argparse.Namespace) -> None:
+    from geoml.serving.export import export_onnx
+
+    out = export_onnx(args.checkpoint, args.out)
+    print(f"wrote {out / 'model.onnx'} and {out / 'model.json'}")
+
+
+def cmd_serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    from geoml.serving.app import create_app
+
+    uvicorn.run(create_app(args.model, threads=args.threads), host=args.host, port=args.port)
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -169,6 +184,18 @@ def main(argv: list[str] | None = None) -> None:
     p_lp.add_argument("--seed", type=int, default=0)
     p_lp.add_argument("--positives", action="store_true", help="only windows with deformation")
     p_lp.set_defaults(func=cmd_licsar_preview)
+
+    p_exp = sub.add_parser("export", help="export a checkpoint to ONNX with a model card")
+    p_exp.add_argument("--checkpoint", type=Path, default=Path("artifacts/best.pt"))
+    p_exp.add_argument("--out", type=Path, default=Path("models/insar-licsar"))
+    p_exp.set_defaults(func=cmd_export)
+
+    p_srv = sub.add_parser("serve", help="run the prediction API")
+    p_srv.add_argument("--model", type=Path, default=Path("models/insar-licsar"))
+    p_srv.add_argument("--host", default="127.0.0.1")
+    p_srv.add_argument("--port", type=int, default=8000)
+    p_srv.add_argument("--threads", type=int, default=None, help="ONNX Runtime threads")
+    p_srv.set_defaults(func=cmd_serve)
 
     args = parser.parse_args(argv)
     args.func(args)

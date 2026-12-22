@@ -56,6 +56,22 @@ geoml licsar-preview --positives --out licsar_preview.png
 geoml train --config configs/licsar-phase.yaml
 ```
 
+## Serving
+
+Export the trained model to ONNX (checked against PyTorch on export), then serve it. The
+service needs no PyTorch and takes LiCSAR products as published:
+
+```powershell
+pip install -e ".[serve]"
+geoml export --checkpoint artifacts/best.pt --out models/insar-licsar
+geoml serve --model models/insar-licsar --port 8000   # docs at http://127.0.0.1:8000/docs
+curl.exe -F phase=@20190313_20190921.geo.diff_pha.tif -F coherence=@20190313_20190921.geo.cc.tif http://127.0.0.1:8000/predict
+```
+
+`/predict` returns the verdict, the score and per-tile scores; `/predict/map` returns a
+Cloud-Optimized GeoTIFF of the deformation probability on the multilooked grid.
+`/metrics` exposes request counts, latency, tiles and the score distribution for Prometheus.
+
 ## Quick start
 
 ```powershell
@@ -80,6 +96,7 @@ src/geoml/
   data/        datasets, synthetic generator, phase-aware transforms
   models/      multi-branch fusion network, model registry
   training/    training loop, losses, metrics, MLflow tracking
+  serving/     ONNX export, ONNX Runtime engine, FastAPI service
   cli.py       `geoml` command line entry point
 configs/       YAML experiment configs
 tests/         unit and smoke tests (run in CI on CPU)

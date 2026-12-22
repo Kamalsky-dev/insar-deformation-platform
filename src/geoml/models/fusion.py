@@ -116,7 +116,8 @@ class MultiBranchFusionNet(nn.Module):
         super().__init__()
         self.cfg = cfg
         self.modalities = [m.name for m in cfg.modalities]
-        self.required = torch.tensor([m.required for m in cfg.modalities])
+        # A plain list: checking it stays static under torch.export (ONNX export).
+        self.required = [m.required for m in cfg.modalities]
         self.encoders = nn.ModuleDict(
             {
                 m.name: build_encoder(
@@ -168,7 +169,7 @@ class MultiBranchFusionNet(nn.Module):
         )
         if self.training and self.cfg.modality_dropout > 0:
             drop = torch.rand(present.shape, device=device) < self.cfg.modality_dropout
-            drop &= ~self.required.to(device)[None]
+            drop &= ~torch.tensor(self.required, device=device)[None]
             present &= ~drop
         return present
 

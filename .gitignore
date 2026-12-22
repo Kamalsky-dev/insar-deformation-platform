@@ -17,6 +17,7 @@ htmlcov/
 /data/
 !/data/README.md
 /artifacts/
+/models/
 /checkpoints/
 *.ckpt
 *.pt
