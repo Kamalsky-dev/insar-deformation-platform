@@ -22,10 +22,12 @@ is deformation, and a per-pixel map of where it is.
   (Bountos et al., CVPR EarthVision 2022): 19,919 annotated interferograms over 44
   volcanoes. The project re-reads the true phase and coherence for those labels from the
   [COMET LiCSAR](https://comet.nerc.ac.uk/COMET-LiCS-portal/) GeoTIFFs, with windowed HTTP
-  reads, into a georeferenced Zarr datacube.
+  reads, into a georeferenced Zarr datacube. The Hephaestus authors did this first and at
+  much larger scale in [Thalia](https://github.com/Orion-AI-Lab/Thalia); this is a smaller,
+  independently built version.
 - **Model:** a multi-branch fusion network with one ImageNet-pretrained ResNet-18 encoder
-  per input, cross-modal attention between them, modality dropout, an FPN decoder for the
-  mask and an attention-pooled classifier.
+  per input, cross-modal attention between them (as in TransFuser), modality dropout (as in
+  ModDrop), an FPN decoder for the mask and an attention-pooled classifier.
 - **Evaluation:** test frames are held out entirely (Hawaiʻi and two frames over the Campi
   Flegrei and Vesuvius area). The checkpoint and the decision threshold are chosen on
   validation only.
@@ -50,19 +52,41 @@ the Python engine on a full frame to within 3e-9 on the frame score.
 Other findings, with details in [docs/results.md](docs/results.md):
 
 - True wrapped phase and coherence detect deformation **as well as** the RGB preview images,
-  not better (test AUPRC 0.838 against 0.843), but they segment it better (IoU 0.43 against
-  0.28).
+  not better (test AUPRC 0.838 against 0.843). The segmentation gap (IoU 0.43 against 0.28)
+  is not a fair test yet: checkpoints were chosen by classification AUPRC, and later RGB
+  epochs reach a similar validation IoU.
 - On the original Hephaestus patches, an ImageNet-pretrained encoder lifts AUROC from 0.948
   to 0.976 over training from scratch. Both runs stay below the paper's F1 of 0.82, and
   the results doc explains why the numbers are not directly comparable.
 
 ## How this relates to published work
 
-The data, the labels and the split come from Hephaestus, and the LiCSAR products from
-COMET. Pretrained ResNet baselines follow the Hephaestus paper. The fusion architecture,
-the LiCSAR datacube, the controlled RGB-against-phase comparison, the quantization study
-and the browser deployment are this project's own. All results are single runs with one
-seed.
+The labels, the frame split and the original patches come from Hephaestus, the
+interferograms from COMET LiCSAR, and the pretrained ResNet baselines follow the Hephaestus
+paper. Re-reading the georeferenced LiCSAR phase and coherence behind the Hephaestus labels
+was done first, and at far larger scale, by Thalia (Papadopoulos et al.), from the
+Hephaestus authors. This project builds its own smaller datacube differently: windowed HTTP
+reads of only the needed area from CEDA, Hephaestus polygons mapped onto the GeoTIFF grid
+with LiCSAR's 30 % preview rule (skipping products LiCSAR has reprocessed since annotation),
+2x multilooking, and the RGB preview kept on the same grid.
+
+That grid makes a controlled comparison possible: same windows and model, only the input
+changes, RGB preview against true phase and coherence. To our knowledge this has not been
+published before; earlier input studies compared numeric phase layouts (Gaddes et al.).
+
+The fusion network adapts established techniques to phase and coherence: per-modality
+encoders with joint cross-modal attention as in TransFuser, missing-modality handling in the
+spirit of mmFormer, and ModDrop-style modality dropout. The volcanic-InSAR models we know of
+use one input or stack inputs as channels.
+
+The int8 model uses ONNX Runtime's standard static quantization, and we know of no
+published quantization study of an InSAR deformation detector. COMET already publishes CNN
+deformation maps for LiCSAR volcano interferograms, computed on its servers (Biggs et al.);
+the demo instead fetches LiCSAR products from CEDA and runs the whole pipeline in the
+browser. Other projects already run InSAR and SAR models in the browser on bundled data.
+
+All results are single runs with one seed. These comparisons come from a literature and
+code search in December 2026, not a systematic review.
 
 ## Try it locally
 
@@ -138,6 +162,32 @@ docs/          architecture, results and roadmap
 - Labels and split: Hephaestus (Bountos, Papoutsis, Michail, Karavias, Elias, Parcharidis,
   *Hephaestus: A large scale multitask dataset towards InSAR understanding*, CVPR
   Workshops 2022).
+- Related work:
+  - Papadopoulos, Bountos, Sdraka, Karavias, Camps-Valls, Papoutsis, *Thalia: A Global,
+    Multi-Modal Dataset for Volcanic Activity Monitoring*, Machine Learning: Earth (2026);
+    [arXiv:2505.17782](https://arxiv.org/abs/2505.17782), first released as "Hephaestus
+    Minicubes" (2025).
+  - Gaddes, Hooper, Albino, *Simultaneous classification and location of volcanic
+    deformation in SAR interferograms using a convolutional neural network*, Earth and Space
+    Science (2024).
+  - Biggs, Anantrasirichai, Albino, Lazecký, Maghsoudi, *Large-scale demonstration of
+    machine learning for the detection of volcanic deformation in Sentinel-1 satellite
+    imagery*, Bulletin of Volcanology (2022),
+    [doi:10.1007/s00445-022-01608-x](https://doi.org/10.1007/s00445-022-01608-x); the
+    [COMET Volcano Portal](https://comet.nerc.ac.uk/comet-volcano-portal/).
+  - Prakash, Chitta, Geiger, *Multi-Modal Fusion Transformer for End-to-End Autonomous
+    Driving* (TransFuser), CVPR 2021, [arXiv:2104.09224](https://arxiv.org/abs/2104.09224).
+  - Zhang et al., *mmFormer: Multimodal Medical Transformer for Incomplete Multimodal
+    Learning of Brain Tumor Segmentation*, MICCAI 2022,
+    [arXiv:2206.02425](https://arxiv.org/abs/2206.02425).
+  - Neverova, Wolf, Taylor, Nebout, *ModDrop: Adaptive multi-modal gesture recognition*,
+    IEEE TPAMI 2016, [arXiv:1501.00102](https://arxiv.org/abs/1501.00102).
+- Code: the 30 % preview rule is from the LiCSAR processor
+  ([licsar_proc](https://github.com/comet-licsar/licsar_proc),
+  `bin/bashlib/create_preview_wrapped`); int8 quantization follows the
+  [ONNX Runtime guide](https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html);
+  the 2D sin-cos position embedding follows MoCo v3 / MAE, and the warmup-cosine schedule
+  follows Hugging Face transformers.
 - The demo uses [ONNX Runtime Web](https://onnxruntime.ai/),
   [geotiff.js](https://geotiffjs.github.io/), [Leaflet](https://leafletjs.com/),
   OpenStreetMap and OpenTopoMap.

@@ -61,7 +61,11 @@ from geoml.data.transforms import encode_phase
 log = logging.getLogger(__name__)
 
 CEDA = "https://data.ceda.ac.uk/neodc/comet/data/licsar_products"
-PREVIEW_SCALE = 0.3  # LiCSAR previews are the GeoTIFF at 30 %
+# The Hephaestus polygons were drawn on LiCSAR previews that are the GeoTIFF at 30 %
+# (licsar_proc bin/bashlib/create_preview_wrapped). Since 2026-08-21 LiCSAR caps preview
+# width, and some previews on CEDA have been regenerated, so the served PNG can no longer be
+# trusted for the polygon scale: always take it from `annotation_scale`.
+PREVIEW_SCALE = 0.3
 TYPE_BITS = {"Mogi": 1, "Dyke": 2, "Sill": 3, "Spheroid": 4, "Earthquake": 5, "Unidentified": 6}
 GDAL_ENV = {
     "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
@@ -180,6 +184,11 @@ def select_interferograms(
 # --------------------------------------------------------------------------- fetching
 
 
+def annotation_scale(width: int) -> float:
+    """GeoTIFF pixels per preview pixel for the previews the polygons were drawn on."""
+    return width / round(PREVIEW_SCALE * width)
+
+
 def _window_origin(
     item: Item,
     anchors: list[list[float]],
@@ -190,7 +199,7 @@ def _window_origin(
 ) -> tuple[int, int]:
     """Top-left corner (col, row) of the window in GeoTIFF pixels."""
     rng = random.Random(item.uid)
-    s = width / round(PREVIEW_SCALE * width)
+    s = annotation_scale(width)
     if item.polygons:
         xs = np.concatenate([np.asarray(p[0::2]) for p in item.polygons])
         ys = np.concatenate([np.asarray(p[1::2]) for p in item.polygons])
@@ -272,7 +281,13 @@ def fetch_one(
     factor: int = 2,
     jitter: int = 192,
 ) -> str:
-    """Read one interferogram's window and cache it. Returns "ok", "cached" or "missing"."""
+    """Read one interferogram's window and cache it.
+
+    Returns "ok", "cached", "missing" (not on CEDA) or "regenerated": the served preview is
+    not the 30 % image the polygons were drawn on, which means LiCSAR has reprocessed the
+    product since annotation (some even changed footprint), so the labels cannot be placed
+    on today's GeoTIFF with confidence and the interferogram is skipped.
+    """
     import rasterio
     from PIL import Image
     from rasterio.windows import Window
@@ -299,14 +314,19 @@ def fetch_one(
             raise
         return "missing"
 
+    expected = (round(PREVIEW_SCALE * width), round(PREVIEW_SCALE * height))
+    if any(abs(a - b) > 1 for a, b in zip(preview.size, expected, strict=True)):
+        return "regenerated"
     phase, coherence = multilook(phase, coherence.astype(np.uint8), factor)
     size = window // factor
+    # The RGB crop uses the served preview's own size, which can differ from 30 % by a
+    # rounding pixel; the polygons use the scale they were drawn at.
     scale = width / preview.size[0]
     box = (col0 / scale, row0 / scale, (col0 + window) / scale, (row0 + window) / scale)
     rgb = np.asarray(
         preview.transform((size, size), Image.Transform.EXTENT, box, Image.Resampling.NEAREST)
     )
-    mask = rasterize(item.polygons, scale, col0, row0, factor, size)
+    mask = rasterize(item.polygons, annotation_scale(width), col0, row0, factor, size)
     t = transform * transform.scale(factor, factor)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".tmp.npz")
@@ -364,6 +384,7 @@ def fetch_licsar(
     todo = items[:limit] if limit is not None else items
     status: dict[str, int] = defaultdict(int)
     missing = []
+    regenerated = []
     with ThreadPoolExecutor(workers) as pool:
         futures = {
             pool.submit(
@@ -386,7 +407,11 @@ def fetch_licsar(
             status[result] += 1
             if result == "missing":
                 missing.append(it.uid)
+            elif result == "regenerated":
+                regenerated.append(it.uid)
     (out_dir / "missing.json").write_text(json.dumps(sorted(missing)))
+    if regenerated or limit is None:
+        (out_dir / "regenerated.json").write_text(json.dumps(sorted(regenerated)))
     log.info("fetch done: %s", dict(status))
     if status.get("failed"):
         log.warning("%d interferograms failed; rerun to retry them", status["failed"])

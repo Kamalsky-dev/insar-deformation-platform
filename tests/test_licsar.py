@@ -15,6 +15,7 @@ from geoml.data.licsar import (
     Item,
     LicsarDataset,
     _window_origin,
+    annotation_scale,
     convert_licsar,
     multilook,
     rasterize,
@@ -100,6 +101,13 @@ def test_rasterize_and_window_keep_polygon_inside():
         side = 20 * (1000 / 300) / 2  # polygon side on the multilooked grid
         assert abs(mask.sum() - side**2) / side**2 < 0.2  # whole polygon inside
         assert 0 <= col0 <= width - 256 and 0 <= row0 <= height - 256
+
+
+def test_annotation_scale_ignores_regenerated_previews():
+    # Polygons were drawn on 30 % previews: a 2796-pixel-wide GeoTIFF had an 839-pixel
+    # preview, whatever size CEDA serves today (some are full size or capped at 400 px).
+    assert annotation_scale(2796) == 2796 / 839
+    assert annotation_scale(1000) == 1000 / 300
 
 
 def _fake_cache(tmp_path, n=6, size=64):

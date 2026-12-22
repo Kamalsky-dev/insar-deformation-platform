@@ -1,5 +1,29 @@
 # Results
 
+## Data fix: reprocessed LiCSAR products (2026-12-22)
+
+The Hephaestus polygons were drawn on LiCSAR previews that are the GeoTIFF at 30 %. Since
+2026-08-21 LiCSAR caps preview width, and CEDA now serves regenerated previews for some
+products. A check of all 5,761 interferograms in the datacube against round(0.3 × GeoTIFF
+size):
+
+- 5,426 previews match exactly, and 237 differ by one pixel in height (a rounding
+  difference with no effect, since the scale comes from the width).
+- **98 are different images** (46 at full resolution, the rest about 400 px wide), all in
+  the training split, 8 of them positives (6 in 083D_12636_131313, 2 in 144A_SM_REUN_S6).
+- All 1,796 validation and test windows match, so **every test metric in this file
+  stands**.
+
+`fetch_one` took the polygon scale from the served preview, so the 8 positives were trained
+with **empty masks**: the polygons landed outside the window. Remapping them with the 30 %
+rule shows the 6 in 083D fall on no-data areas of today's GeoTIFF, so LiCSAR reprocessed
+those products, not just their previews, and the labels cannot be placed on them with
+confidence. The 2 in 144A land on valid data but are skipped with the rest, by the same rule. The fetch step now skips any interferogram whose preview is not the 30 % image
+and lists it in `regenerated.json`; polygons always use the 30 % scale. The rebuilt datacube
+has 5,663 windows. The models below were trained before the fix, on the 98 windows
+included: 0.5 % of training positives with empty masks, and 98 RGB-baseline inputs at a
+different resolution. Not retrained.
+
 ## Quantization and the browser demo (2026-12-22)
 
 `geoml quantize` turns the exported phase + coherence model into two smaller variants and

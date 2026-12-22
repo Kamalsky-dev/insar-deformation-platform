@@ -47,3 +47,7 @@ Thumbs.db
 
 # Local assistant and editor settings
 .claude/
+
+# Research notes and reports (local only)
+/research_notes/
+/reports/
