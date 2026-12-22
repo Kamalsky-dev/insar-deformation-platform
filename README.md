@@ -34,12 +34,26 @@ taking about 12 minutes on a laptop GPU:
 Both are below the paper's pretrained baselines (F1 0.82); [docs/results.md](docs/results.md)
 explains the gap and why F1 did not move while the ranking metrics did.
 
+On LiCSAR windows (77 km around each volcano, 16 % of test windows with deformation), true
+wrapped phase and coherence detect deformation as well as the RGB preview, not better:
+test AUPRC 0.838 against 0.843.
+
 ## Real data
 
 ```powershell
 geoml download hephaestus     # 12 GB, resumable
 geoml convert hephaestus      # zip -> one sharded Zarr datacube, about 5 minutes
 geoml train --config configs/hephaestus.yaml
+```
+
+True wrapped phase and coherence for the same annotations, read from LiCSAR (needs the
+annotations and split from the step above, and `pip install -e ".[geo]"`):
+
+```powershell
+geoml download licsar         # windowed reads from CEDA, under an hour, resumable
+geoml convert licsar          # one 2.2 GB Zarr cube of georeferenced windows
+geoml licsar-preview --positives --out licsar_preview.png
+geoml train --config configs/licsar-phase.yaml
 ```
 
 ## Quick start

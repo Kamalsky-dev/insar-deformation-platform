@@ -33,14 +33,21 @@ What the data turned out to be: the cropped patches are RGB renderings of wrappe
 coherence**. Turning the colours back into phase is lossy and fails on patches that overlay
 amplitude, so the model takes the RGB image as a 3-channel input, as the paper's baselines do.
 
-## Phase 2b: true phase and coherence from LiCSAR
+## Phase 2b: true phase and coherence from LiCSAR (done)
 
-The annotation files name each interferogram by LiCSAR frame and dates, and give the
-deformation polygons in full-frame pixels. LiCSAR publishes the matching wrapped-phase and
-coherence GeoTIFFs over HTTP. Fetching those for the labelled interferograms (plus a sample
-of negatives) gives true phase, coherence and georeferencing, so the phase-aware
-augmentations, the multi-modal fusion and a DEM input all apply to real data. This is
-also the natural place for xarray and rioxarray: per-frame `time x y x x` stacks.
+- [x] Polygons drawn on LiCSAR previews map onto the GeoTIFF grid (the preview is the
+      GeoTIFF at 30 %); checked by eye on positives from several frames
+- [x] `geoml download licsar`: windowed HTTP reads of wrapped phase, coherence and the
+      preview for all positives and 4,000 sampled negatives; resumable, parallel reads
+- [x] `geoml convert licsar`: one Zarr cube of georeferenced 384 x 384 windows (about 200 m)
+      with phase, coherence, RGB preview and mask; `geoml licsar-preview` to check alignment
+- [x] Split by frame as the public split, val and test by whole interferogram
+- [x] One comparison, input only: RGB preview vs phase + coherence. Detection is a tie (test
+      AUPRC 0.843 vs 0.838); coherence adds little ([results.md](results.md))
+
+Not done: a DEM input, per-frame `time x y x x` stacks with rioxarray (natural with serving),
+and self-supervised pretraining on unlabelled LiCSAR interferograms, which the same fetch
+code can now supply.
 
 ## Phase 3: serving
 

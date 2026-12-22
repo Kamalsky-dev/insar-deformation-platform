@@ -46,6 +46,7 @@ in MLflow). Modality dropout makes this a fair test without retraining.
 |---|---|---|
 | **Zarr** (via xarray) | Training set as one chunked datacube: `sample x y x x`, variables `phase`, `coherence`, `mask`, with frame and dates as coordinates | ~20k small PNGs become one store that streams from local disk or S3 with no unpacking. Cloud-native: workers read only the chunks they need |
 | **xarray** | Per-volcano time stacks of LiCSAR interferograms (`time x y x x`) for inference | Labelled dims and CRS-aware ops through rioxarray |
+| **GeoTIFF over HTTP** (rasterio `/vsicurl/`) | Training windows read straight from LiCSAR's archive | Only the rows of each window are transferred: about 30 GB instead of 330 GB for full files |
 | **Cloud-Optimized GeoTIFF** | Every prediction (deformation probability map) | The standard raster output: HTTP range reads, any GIS opens it, TiTiler serves map tiles straight from it |
 | **STAC** | Catalogue of inputs and predictions | The standard way to search EO data by place, time and properties. Clients like pystac-client, QGIS and STAC Browser work with it out of the box |
 

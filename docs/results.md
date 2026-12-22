@@ -1,5 +1,61 @@
 # Results
 
+## LiCSAR windows: true phase and coherence against the RGB preview (2026-12-22)
+
+Data: `geoml download licsar` and `geoml convert licsar` (see
+[licsar.py](../src/geoml/data/licsar.py)). For each selected Hephaestus interferogram, a
+768 x 768 window (about 77 km) around the volcano is read from the LiCSAR GeoTIFFs and
+multilooked 2x to 384 x 384 pixels at about 200 m. Each window holds wrapped phase,
+coherence, the LiCSAR PNG preview resampled onto the same grid, and a mask drawn from the
+annotation polygons. 5,761 of 5,819 selected interferograms were fetched: 56 are no longer on
+CEDA and 2 are corrupt there.
+
+| Split | Frames | Windows | With deformation |
+|---|---|---|---|
+| Train | 35 | 3,965 | 1,509 (38 %) |
+| Val | 3 held out | 898 | 148 (16 %) |
+| Test | same 3, other interferograms | 898 | 148 (16 %) |
+
+Two runs that differ **only in the input**: same windows, the same ImageNet ResNet-18 encoder
+per input, 20 epochs, checkpoint chosen by val AUPRC, threshold tuned on val.
+
+| Test split | F1 | Precision | Recall | AUROC | AUPRC | Seg IoU |
+|---|---|---|---|---|---|---|
+| RGB preview ([licsar-rgb.yaml](../configs/licsar-rgb.yaml)) | **0.783** | 0.827 | 0.743 | **0.929** | **0.843** | 0.283 |
+| Phase + coherence ([licsar-phase.yaml](../configs/licsar-phase.yaml)) | 0.756 | 0.819 | 0.703 | 0.923 | 0.838 | **0.426** |
+
+On val, the phase model with coherence removed (same weights) scores AUPRC 0.847 against
+0.853 with it, and F1 0.742 against 0.784.
+
+**Cost:** RGB 9 minutes (174 samples/s, 2.3 GB GPU memory, 15.4M parameters); phase and
+coherence 15 minutes (102 samples/s, 3.9 GB, 26.5M parameters, one encoder per input).
+
+What this shows:
+
+- **Detection is a tie.** The AUROC and AUPRC gaps (0.006 and 0.005) are far smaller than
+  the noise of a test set with 148 positives, and so is the F1 gap. True phase and coherence
+  do not detect deformation better than the RGB preview at this resolution.
+- **Coherence adds little.** Removing it changes val AUPRC by 0.006. Low coherence already
+  shows as noisy phase, so the phase encoder sees most of what coherence says.
+- **Segmentation looks better with phase, with a caveat.** Test IoU is 0.426 against 0.283,
+  but the RGB checkpoint was picked at epoch 4, when its segmentation was still poor; its
+  later epochs reach val IoU 0.44 to 0.46, about the same as the phase model. Checkpoints
+  are chosen by classification AUPRC, so this comparison is not a fair test of segmentation.
+- **Why there is no gain.** The preview is a deterministic rendering of the same filtered
+  phase, and the annotators drew their polygons on it, so the two inputs carry nearly the
+  same information. An ImageNet encoder also suits RGB colour better than (sin, cos) channels
+  fed through an adapted first layer.
+
+The value of the LiCSAR path is elsewhere: windows are georeferenced (each sample stores
+its affine transform in EPSG:4326), the model now reads LiCSAR's own products instead of
+images rendered for people, and the same code can fetch any frame and date, labelled or
+not. That is what serving (phase 3) and self-supervised pretraining on unlabelled
+interferograms need.
+
+These numbers are not comparable with the Hephaestus patch results below or with the
+paper: the samples are 77 km windows instead of 224-pixel patches at about 333 m, and the
+test set is 16 % positive.
+
 ## Hephaestus, pretrained encoder (`hephaestus-pretrained-resnet18`, 2026-12-21)
 
 Config: [configs/hephaestus-pretrained.yaml](../configs/hephaestus-pretrained.yaml). One
