@@ -1,5 +1,5 @@
-# deploy/k8s squeezed onto one 4-CPU CI machine: smaller requests, a lower ceiling, and a
-# short scale-down wait so the test can watch workers leave again.
+# deploy/k8s squeezed onto one 4-CPU CI computer: smaller requests, a lower ceiling, and a
+# short scale-down wait so the tests can watch workers and API replicas leave again.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -19,3 +19,6 @@ patches:
   - target: { kind: HorizontalPodAutoscaler, name: worker }
     patch: |
       - { op: replace, path: /spec/behavior/scaleDown/stabilizationWindowSeconds, value: 15 }
+  - target: { kind: HorizontalPodAutoscaler, name: api }
+    patch: |
+      - { op: add, path: /spec/behavior, value: { scaleDown: { stabilizationWindowSeconds: 15 } } }

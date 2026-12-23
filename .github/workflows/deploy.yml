@@ -1,8 +1,9 @@
 name: Deploy test
 
 # Builds the serving image and runs it the two ways the docs describe: with Docker Compose,
-# and on a real (one-machine) Kubernetes cluster, where the test checks that workers are
-# added under load and removed afterwards. On main the tested image is then published.
+# and on a Kubernetes cluster of three simulated machines. There, three tests check that
+# Dask workers follow the load, that API replicas do, and that a batch job survives the loss
+# of a machine. On main the tested image is then published.
 on:
   push:
     branches: [main]
@@ -79,6 +80,10 @@ jobs:
   kubernetes:
     needs: image
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [workers, api, machine_loss] # deploy/ci/<test>.py, each on its own cluster
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
@@ -89,7 +94,7 @@ jobs:
           docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < /tmp/k8s.yaml
           docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < deploy/k8s/job.yaml
       - uses: helm/kind-action@v1
-        with: { cluster_name: geoml }
+        with: { cluster_name: geoml, config: deploy/ci/kind.yaml }
       - name: Load the image and install metrics-server (managed clusters include it)
         run: |
           docker load -i /tmp/image.tar
@@ -104,13 +109,13 @@ jobs:
           for d in api scheduler worker; do
             kubectl -n geoml rollout status "deployment/$d" --timeout=180s
           done
-      - name: Workers are added under load and removed afterwards
-        run: python3 deploy/ci/autoscale_test.py
+      - name: Run the test
+        run: python3 deploy/ci/${{ matrix.test }}.py
       - if: failure()
         run: |
           kubectl -n geoml get all,hpa -o wide
           kubectl -n geoml describe hpa,pods
-          for d in api scheduler worker; do kubectl -n geoml logs "deployment/$d" --tail=60; done
+          for d in api scheduler worker; do kubectl -n geoml logs "deployment/$d" --tail=60 || true; done
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

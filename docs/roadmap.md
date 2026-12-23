@@ -76,8 +76,9 @@ code can now supply.
       following the load ([scaling.md](scaling.md))
 - [x] One CPU image without PyTorch; `docker compose up --scale worker=N`
 - [x] Kubernetes manifests with autoscaling for the API and the Dask workers
-- [x] GitHub Actions builds the image, runs it with Compose and on a `kind` cluster, checks
-      that workers are added and removed, and publishes the image
+- [x] GitHub Actions builds the image, runs it with Compose and on a `kind` cluster of
+      three simulated machines, checks that workers and API replicas are added and removed and
+      that a batch job survives the loss of a machine, and publishes the image
 
 Left out: a Redis queue and KEDA (Dask's scheduler is the queue, and Kubernetes' own
 autoscaler is enough), and a training image (training is a single-GPU job).

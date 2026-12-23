@@ -59,7 +59,7 @@ On Kubernetes, 1 to 20 Dask workers and 1 to 10 API replicas follow the CPU load
 cloud adds machines when they no longer fit. A run can be stopped and continued, and if a
 machine disappears its frames go to the others.
 
-Measured on one laptop and tested on a one-machine Kubernetes cluster in
+Measured on one laptop and tested on a simulated three-machine Kubernetes cluster in
 [GitHub Actions](.github/workflows/deploy.yml). It has not run on a paid cloud cluster, and
 nothing is hosted besides the browser demo. The numbers, the cloud commands and the limits
 are in [docs/scaling.md](docs/scaling.md).

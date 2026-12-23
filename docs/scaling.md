@@ -115,7 +115,8 @@ commands are at the top of [job.yaml](../deploy/k8s/job.yaml).
   running job at once, because waiting scenes stay in the scheduler's queue and are not
   assigned in advance.
 - **Less load:** after two quiet minutes the workers are removed again, down to one.
-- **A machine disappears:** its scenes go to other workers. Scenes share nothing and writing
+- **A machine disappears:** its scenes go to other workers, after 30 seconds if it just goes
+  silent, and at once if only the worker's process dies. Scenes share nothing and writing
   one twice gives the same files, so this is safe, and cheap spot machines can be used.
 - **A bad file** is reported in `results.csv` and does not stop the run. Failed reads are
   tried three times.
@@ -129,11 +130,14 @@ commands are at the top of [job.yaml](../deploy/k8s/job.yaml).
 | Batch results equal a single-process run; resume; bad files; a worker killed mid-run; API load shedding | `tests/test_batch.py`, on every push |
 | Throughput against the number of workers, and local autoscaling | `geoml bench`, the numbers above |
 | The Docker image, and Compose with 3 workers | [deploy.yml](../.github/workflows/deploy.yml) in GitHub Actions |
-| The Kubernetes files: workers are added under load and removed afterwards | The same workflow, on a one-machine [kind](https://kind.sigs.k8s.io/) cluster |
-| **Not tested:** a cloud cluster with several machines, and the API's autoscaler under load | No cloud account is used for this project |
+| The Kubernetes files: workers and API replicas are added under load and removed afterwards, with no lost API request | The same workflow, on a [kind](https://kind.sigs.k8s.io/) cluster of three simulated machines |
+| A machine is cut off from the network during a batch job, and every frame is still scored | The same |
+| **Not tested:** a real cloud cluster, where machines are added and have their own CPUs, network and storage | No cloud account is used for this project |
 
 ## Limits
 
+- Kubernetes waits about five minutes before it replaces the pods of a lost machine. The other
+  workers go on meanwhile, but if the scheduler was on that machine, the job waits for it.
 - There is one Dask scheduler. If it restarts, the job starts again; with `--out` it skips
   the finished scenes.
 - The API has no login, so the Kubernetes Service is only reachable inside the cluster. Put an
