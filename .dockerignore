@@ -1,0 +1,8 @@
+# Only what deploy/Dockerfile copies: the package and the int8 model.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src/
+!web/model/
+**/__pycache__/

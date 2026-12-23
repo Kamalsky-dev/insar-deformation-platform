@@ -1,0 +1,63 @@
+# The whole system on one machine:
+#
+#   docker compose up --build --scale worker=4       API on :8000, Dask dashboard on :8787
+#   docker compose run --rm batch                    score 24 synthetic frames on the workers
+#   docker compose run --rm batch geoml batch /scenes.csv --model /app/model --out /results
+#   docker compose cp worker:/results .              maps and results.csv of the last command
+#
+# For several machines that scale with the load, see deploy/k8s.
+
+name: geoml
+
+x-app: &app
+  image: ghcr.io/kamalsky-dev/insar-deformation-platform:latest
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  scheduler:
+    <<: *app
+    command: ["dask", "scheduler"]
+    ports: ["127.0.0.1:8787:8787"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8787/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    # The same limit as in deploy/k8s. Dask's default is memory / CPUs, which can be less than
+    # one frame needs (over 1.2 GiB); Dask then keeps restarting the worker.
+    command: ["dask", "worker", "tcp://scheduler:8786", "--nthreads", "1", "--memory-limit", "2GiB",
+              "--local-directory", "/tmp"]
+    volumes: ["results:/results"]
+    depends_on:
+      scheduler: { condition: service_healthy }
+
+  batch:
+    <<: *app
+    profiles: ["batch"]
+    command: ["geoml", "batch", "synthetic:24", "--model", "/app/model"]
+    environment:
+      DASK_SCHEDULER_ADDRESS: tcp://scheduler:8786
+    volumes:
+      - results:/results
+      - ./deploy/scenes.csv:/scenes.csv:ro
+    # Not on `worker`: `docker compose run` would scale the workers back to 1. Start them
+    # first with `up`; the batch job waits up to 5 minutes for one.
+    depends_on:
+      scheduler: { condition: service_healthy }
+
+volumes:
+  results:

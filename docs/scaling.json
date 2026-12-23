@@ -1,0 +1,603 @@
+{
+  "machine": {
+    "cpu": "AMD Ryzen 5 7640HS w/ Radeon 760M Graphics",
+    "cores": 6,
+    "threads": 12,
+    "memory_gb": 31,
+    "system": "Windows 11"
+  },
+  "date": "2026-12-23",
+  "model": "licsar-phase-coherence-resnet18 (int8)",
+  "frame": [
+    2553,
+    2796
+  ],
+  "window": [
+    768,
+    768
+  ],
+  "repeats": 3,
+  "batch": [
+    {
+      "workers": 1,
+      "frames": 24,
+      "seconds": 64.61,
+      "frames_per_hour": 1337,
+      "seconds_per_frame_on_a_worker": 2.69,
+      "workers_busy": 0.999,
+      "peak_memory_mb_per_worker": 768,
+      "speedup": 1.0,
+      "all_runs_seconds": [
+        65.94,
+        64.46,
+        64.61
+      ]
+    },
+    {
+      "workers": 2,
+      "frames": 24,
+      "seconds": 34.06,
+      "frames_per_hour": 2537,
+      "seconds_per_frame_on_a_worker": 2.83,
+      "workers_busy": 0.997,
+      "peak_memory_mb_per_worker": 766,
+      "speedup": 1.9,
+      "all_runs_seconds": [
+        36.36,
+        34.06,
+        33.76
+      ]
+    },
+    {
+      "workers": 4,
+      "frames": 24,
+      "seconds": 19.32,
+      "frames_per_hour": 4472,
+      "seconds_per_frame_on_a_worker": 3.2,
+      "workers_busy": 0.995,
+      "peak_memory_mb_per_worker": 765,
+      "speedup": 3.34,
+      "all_runs_seconds": [
+        20.86,
+        19.32,
+        18.79
+      ]
+    },
+    {
+      "workers": 6,
+      "frames": 24,
+      "seconds": 15.14,
+      "frames_per_hour": 5708,
+      "seconds_per_frame_on_a_worker": 3.75,
+      "workers_busy": 0.991,
+      "peak_memory_mb_per_worker": 765,
+      "speedup": 4.27,
+      "all_runs_seconds": [
+        15.14,
+        15.17,
+        14.76
+      ]
+    }
+  ],
+  "autoscale": {
+    "min_workers": 1,
+    "max_workers": 6,
+    "frames": 72,
+    "submitted_at": 3.0,
+    "finished_at": 45.3,
+    "samples": [
+      {
+        "t": 3.0,
+        "workers": 1,
+        "done": 0
+      },
+      {
+        "t": 3.0,
+        "workers": 1,
+        "done": 0
+      },
+      {
+        "t": 3.5,
+        "workers": 1,
+        "done": 0
+      },
+      {
+        "t": 4.0,
+        "workers": 1,
+        "done": 0
+      },
+      {
+        "t": 4.5,
+        "workers": 6,
+        "done": 0
+      },
+      {
+        "t": 5.0,
+        "workers": 6,
+        "done": 0
+      },
+      {
+        "t": 5.5,
+        "workers": 6,
+        "done": 0
+      },
+      {
+        "t": 6.0,
+        "workers": 6,
+        "done": 0
+      },
+      {
+        "t": 6.5,
+        "workers": 6,
+        "done": 1
+      },
+      {
+        "t": 7.0,
+        "workers": 6,
+        "done": 1
+      },
+      {
+        "t": 7.5,
+        "workers": 6,
+        "done": 1
+      },
+      {
+        "t": 8.0,
+        "workers": 6,
+        "done": 2
+      },
+      {
+        "t": 8.5,
+        "workers": 6,
+        "done": 6
+      },
+      {
+        "t": 9.0,
+        "workers": 6,
+        "done": 6
+      },
+      {
+        "t": 9.6,
+        "workers": 6,
+        "done": 7
+      },
+      {
+        "t": 10.1,
+        "workers": 6,
+        "done": 7
+      },
+      {
+        "t": 10.6,
+        "workers": 6,
+        "done": 7
+      },
+      {
+        "t": 11.1,
+        "workers": 6,
+        "done": 7
+      },
+      {
+        "t": 11.6,
+        "workers": 6,
+        "done": 12
+      },
+      {
+        "t": 12.1,
+        "workers": 6,
+        "done": 12
+      },
+      {
+        "t": 12.6,
+        "workers": 6,
+        "done": 12
+      },
+      {
+        "t": 13.1,
+        "workers": 6,
+        "done": 13
+      },
+      {
+        "t": 13.6,
+        "workers": 6,
+        "done": 13
+      },
+      {
+        "t": 14.1,
+        "workers": 6,
+        "done": 13
+      },
+      {
+        "t": 14.6,
+        "workers": 6,
+        "done": 16
+      },
+      {
+        "t": 15.1,
+        "workers": 6,
+        "done": 18
+      },
+      {
+        "t": 15.6,
+        "workers": 6,
+        "done": 18
+      },
+      {
+        "t": 16.1,
+        "workers": 6,
+        "done": 19
+      },
+      {
+        "t": 16.6,
+        "workers": 6,
+        "done": 19
+      },
+      {
+        "t": 17.1,
+        "workers": 6,
+        "done": 19
+      },
+      {
+        "t": 17.6,
+        "workers": 6,
+        "done": 19
+      },
+      {
+        "t": 18.1,
+        "workers": 6,
+        "done": 24
+      },
+      {
+        "t": 18.6,
+        "workers": 6,
+        "done": 24
+      },
+      {
+        "t": 19.1,
+        "workers": 6,
+        "done": 24
+      },
+      {
+        "t": 19.6,
+        "workers": 6,
+        "done": 25
+      },
+      {
+        "t": 20.1,
+        "workers": 6,
+        "done": 25
+      },
+      {
+        "t": 20.6,
+        "workers": 6,
+        "done": 25
+      },
+      {
+        "t": 21.1,
+        "workers": 6,
+        "done": 25
+      },
+      {
+        "t": 21.6,
+        "workers": 6,
+        "done": 30
+      },
+      {
+        "t": 22.1,
+        "workers": 6,
+        "done": 30
+      },
+      {
+        "t": 22.6,
+        "workers": 6,
+        "done": 31
+      },
+      {
+        "t": 23.1,
+        "workers": 6,
+        "done": 31
+      },
+      {
+        "t": 23.7,
+        "workers": 6,
+        "done": 31
+      },
+      {
+        "t": 24.2,
+        "workers": 6,
+        "done": 31
+      },
+      {
+        "t": 24.7,
+        "workers": 6,
+        "done": 35
+      },
+      {
+        "t": 25.2,
+        "workers": 6,
+        "done": 36
+      },
+      {
+        "t": 25.7,
+        "workers": 6,
+        "done": 37
+      },
+      {
+        "t": 26.2,
+        "workers": 6,
+        "done": 37
+      },
+      {
+        "t": 26.7,
+        "workers": 6,
+        "done": 37
+      },
+      {
+        "t": 27.2,
+        "workers": 6,
+        "done": 37
+      },
+      {
+        "t": 27.7,
+        "workers": 6,
+        "done": 39
+      },
+      {
+        "t": 28.2,
+        "workers": 6,
+        "done": 42
+      },
+      {
+        "t": 28.7,
+        "workers": 6,
+        "done": 42
+      },
+      {
+        "t": 29.2,
+        "workers": 6,
+        "done": 43
+      },
+      {
+        "t": 29.7,
+        "workers": 6,
+        "done": 43
+      },
+      {
+        "t": 30.3,
+        "workers": 6,
+        "done": 43
+      },
+      {
+        "t": 30.8,
+        "workers": 6,
+        "done": 43
+      },
+      {
+        "t": 31.3,
+        "workers": 6,
+        "done": 46
+      },
+      {
+        "t": 31.8,
+        "workers": 6,
+        "done": 48
+      },
+      {
+        "t": 32.3,
+        "workers": 6,
+        "done": 49
+      },
+      {
+        "t": 32.8,
+        "workers": 6,
+        "done": 49
+      },
+      {
+        "t": 33.3,
+        "workers": 6,
+        "done": 49
+      },
+      {
+        "t": 33.8,
+        "workers": 6,
+        "done": 49
+      },
+      {
+        "t": 34.3,
+        "workers": 6,
+        "done": 49
+      },
+      {
+        "t": 34.8,
+        "workers": 6,
+        "done": 53
+      },
+      {
+        "t": 35.3,
+        "workers": 6,
+        "done": 54
+      },
+      {
+        "t": 35.8,
+        "workers": 6,
+        "done": 55
+      },
+      {
+        "t": 36.3,
+        "workers": 6,
+        "done": 55
+      },
+      {
+        "t": 36.8,
+        "workers": 6,
+        "done": 55
+      },
+      {
+        "t": 37.3,
+        "workers": 6,
+        "done": 55
+      },
+      {
+        "t": 37.8,
+        "workers": 6,
+        "done": 55
+      },
+      {
+        "t": 38.3,
+        "workers": 6,
+        "done": 58
+      },
+      {
+        "t": 38.8,
+        "workers": 6,
+        "done": 60
+      },
+      {
+        "t": 39.3,
+        "workers": 6,
+        "done": 61
+      },
+      {
+        "t": 39.8,
+        "workers": 6,
+        "done": 61
+      },
+      {
+        "t": 40.3,
+        "workers": 6,
+        "done": 61
+      },
+      {
+        "t": 40.8,
+        "workers": 6,
+        "done": 61
+      },
+      {
+        "t": 41.3,
+        "workers": 6,
+        "done": 61
+      },
+      {
+        "t": 41.8,
+        "workers": 6,
+        "done": 64
+      },
+      {
+        "t": 42.3,
+        "workers": 6,
+        "done": 67
+      },
+      {
+        "t": 42.8,
+        "workers": 6,
+        "done": 67
+      },
+      {
+        "t": 43.3,
+        "workers": 6,
+        "done": 67
+      },
+      {
+        "t": 43.8,
+        "workers": 6,
+        "done": 67
+      },
+      {
+        "t": 44.3,
+        "workers": 6,
+        "done": 67
+      },
+      {
+        "t": 44.8,
+        "workers": 6,
+        "done": 68
+      },
+      {
+        "t": 45.3,
+        "workers": 6,
+        "done": 72
+      },
+      {
+        "t": 45.8,
+        "workers": 6,
+        "done": 72
+      },
+      {
+        "t": 46.3,
+        "workers": 6,
+        "done": 72
+      },
+      {
+        "t": 46.8,
+        "workers": 6,
+        "done": 72
+      },
+      {
+        "t": 47.3,
+        "workers": 1,
+        "done": 72
+      }
+    ]
+  },
+  "api": [
+    {
+      "replicas": 1,
+      "requests": 240,
+      "clients": 12,
+      "errors": 0,
+      "requests_per_s": 5.12,
+      "p50_ms": 2212,
+      "p95_ms": 2962,
+      "speedup": 1.0,
+      "all_runs_requests_per_s": [
+        5.12,
+        5.11,
+        5.96
+      ]
+    },
+    {
+      "replicas": 2,
+      "requests": 240,
+      "clients": 12,
+      "errors": 0,
+      "requests_per_s": 9.36,
+      "p50_ms": 1363,
+      "p95_ms": 1463,
+      "speedup": 1.83,
+      "all_runs_requests_per_s": [
+        8.99,
+        9.36,
+        11.42
+      ]
+    },
+    {
+      "replicas": 4,
+      "requests": 240,
+      "clients": 12,
+      "errors": 0,
+      "requests_per_s": 19.9,
+      "p50_ms": 598,
+      "p95_ms": 680,
+      "speedup": 3.89,
+      "all_runs_requests_per_s": [
+        16.75,
+        19.9,
+        20.77
+      ]
+    },
+    {
+      "replicas": 6,
+      "requests": 240,
+      "clients": 12,
+      "errors": 0,
+      "requests_per_s": 24.61,
+      "p50_ms": 483,
+      "p95_ms": 637,
+      "speedup": 4.81,
+      "all_runs_requests_per_s": [
+        21.87,
+        26.29,
+        24.61
+      ]
+    }
+  ]
+}

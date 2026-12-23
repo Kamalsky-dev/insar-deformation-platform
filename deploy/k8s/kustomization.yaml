@@ -1,0 +1,16 @@
+# kubectl apply -k deploy/k8s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: geoml
+resources:
+  - namespace.yaml
+  - api.yaml
+  - batch.yaml
+images:
+  - name: geoml
+    newName: ghcr.io/kamalsky-dev/insar-deformation-platform
+    newTag: latest
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: geoml
+    includeTemplates: true

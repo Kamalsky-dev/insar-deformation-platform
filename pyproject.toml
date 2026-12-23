@@ -38,11 +38,19 @@ serve = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",  # GeoTIFF uploads
-    "onnx>=1.16",
-    "onnxscript>=0.2",          # torch.onnx exporter (dynamo)
     "onnxruntime>=1.19",
     "prometheus-client>=0.21",
     "rasterio>=1.4",            # GeoTIFF in, Cloud-Optimized GeoTIFF out
+]
+scale = [
+    "distributed>=2025.1",      # Dask: batch jobs on one machine or a cluster
+    "bokeh>=3.4",               # its dashboard
+    "fsspec>=2024.6",
+    "s3fs>=2024.6",             # results on S3 and compatible stores
+]
+export = [
+    "onnx>=1.16",
+    "onnxscript>=0.2",          # torch.onnx exporter (dynamo)
 ]
 dev = [
     "pytest>=8.3",

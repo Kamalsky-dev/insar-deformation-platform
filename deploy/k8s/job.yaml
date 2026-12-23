@@ -1,0 +1,51 @@
+# One batch run on the Dask cluster. It needs no data or storage: 200 synthetic frames,
+# results in the log. Workers join while it runs.
+#
+#   kubectl create -f deploy/k8s/job.yaml
+#   kubectl -n geoml get hpa,pods --watch
+#   kubectl -n geoml logs -f job/<name>
+#
+# For real data, put the scene list in a ConfigMap and send the results to a bucket:
+#
+#   kubectl -n geoml create configmap scenes --from-file=deploy/scenes.csv
+#   args: [geoml, batch, /scenes/scenes.csv, --model, /app/model, --out, s3://bucket/run1]
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: batch-
+  namespace: geoml
+spec:
+  backoffLimit: 2 # a restarted run with --out skips the scenes that are done
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app: batch, app.kubernetes.io/part-of: geoml }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: batch
+          image: ghcr.io/kamalsky-dev/insar-deformation-platform:latest
+          args: [geoml, batch, "synthetic:200", --model, /app/model]
+          env:
+            - { name: DASK_SCHEDULER_ADDRESS, value: "tcp://scheduler:8786" }
+          envFrom:
+            - secretRef: { name: storage, optional: true }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: scenes, mountPath: /scenes }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        - { name: scenes, configMap: { name: scenes, optional: true } }

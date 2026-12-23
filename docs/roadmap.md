@@ -68,17 +68,25 @@ code can now supply.
 - [ ] OGC API - Processes endpoint for frame-and-dates jobs (fetch from LiCSAR, run, store)
 - [ ] STAC items for each prediction, TiTiler for map tiles
 
-## Phase 4: deployment and scaling
+## Phase 4: deployment and scaling (done)
 
-- [ ] Docker images: CPU API, worker, CUDA trainer
-- [ ] `docker compose up`: API, workers, Redis, MLflow, MinIO, Prometheus, Grafana
-- [ ] Helm chart and KEDA autoscaling on queue length (scale to zero)
-- [ ] Local cluster with `kind`; notes for GKE/EKS/AKS
-- [ ] CI builds and pushes images to GitHub Container Registry
+- [x] `geoml batch`: many interferograms on Dask, on one machine or a cluster; resumable, and
+      the scenes of a lost worker are redone
+- [x] `geoml bench`: throughput against workers, API latency against replicas, and workers
+      following the load ([scaling.md](scaling.md))
+- [x] One CPU image without PyTorch; `docker compose up --scale worker=N`
+- [x] Kubernetes manifests with autoscaling for the API and the Dask workers
+- [x] GitHub Actions builds the image, runs it with Compose and on a `kind` cluster of
+      three simulated machines, checks that workers and API replicas are added and removed and
+      that a batch job survives the loss of a machine, and publishes the image
+
+Left out: a Redis queue and KEDA (Dask's scheduler is the queue, and Kubernetes' own
+autoscaler is enough), and a training image (training is a single-GPU job).
 
 ## Phase 5: observability
 
-- [ ] Prometheus metrics in API and workers, Grafana dashboards provisioned as code
+- [x] Prometheus metrics in the API; Dask has its own
+- [ ] Grafana dashboards provisioned as code
 - [ ] OpenTelemetry tracing across API, queue and worker
 - [ ] Structured logs; prediction-distribution monitoring for drift
 
@@ -89,6 +97,5 @@ code can now supply.
 
 ## Machine prerequisites
 
-- Docker Desktop (needs WSL2) for phases 4 and 5. Not installed yet.
-- `kind` and `kubectl` for the Kubernetes part of phase 4.
+- Docker is only needed to build the image locally; GitHub Actions builds and tests it.
 - CUDA Toolkit matching the PyTorch build (12.8) and Visual Studio Build Tools for phase 6.

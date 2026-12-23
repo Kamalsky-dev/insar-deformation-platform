@@ -1,0 +1,74 @@
+# The prediction API: stateless replicas behind one Service, added and removed on CPU load.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  # No `replicas`: the autoscaler below owns it.
+  selector:
+    matchLabels: { app: api }
+  template:
+    metadata:
+      labels: { app: api }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: geoml
+          args: ["geoml", "serve", "--host", "0.0.0.0", "--model", "/app/model", "--threads", "1"]
+          ports:
+            - { name: http, containerPort: 8000 }
+          # Keep answering while the cluster stops sending new requests to a replica that is
+          # being removed; otherwise some of them are refused.
+          lifecycle:
+            preStop: { exec: { command: ["sleep", "5"] } }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 10
+          resources:
+            requests: { cpu: "1", memory: 1Gi }
+            limits: { cpu: "1", memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  # Reachable inside the cluster only: the API has no login. Put an ingress with
+  # authentication in front of it before making it public.
+  selector: { app: api }
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: api }
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }

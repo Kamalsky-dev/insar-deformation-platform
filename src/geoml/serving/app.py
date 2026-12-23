@@ -13,12 +13,18 @@ Endpoints:
 
 Inputs are LiCSAR products as published (`*.geo.diff_pha.tif` and `*.geo.cc.tif`), or any
 window cut from them. They are multilooked as in training (`multilook`, default from the
-model card) and tiled, so a whole frame works. Inference runs in a worker thread so the
-event loop keeps answering health checks while a large raster is processed.
+model card) and tiled, so a whole frame works. Decoding and inference run in a worker thread
+so the event loop keeps answering health checks while a large raster is processed.
+
+Load: a replica scores `concurrency` rasters at a time and lets `max_queue` more wait. Past
+that it answers 503 with Retry-After instead of queueing until it runs out of memory. The
+service keeps no state, so capacity grows by adding replicas (deploy/k8s/api.yaml does that
+from CPU load). Run one process per container: each process has its own metrics.
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
@@ -29,6 +35,7 @@ import numpy as np
 from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from geoml.raster import read_pair, to_cog
 from geoml.serving.engine import Predictor, RasterPrediction
 
 log = logging.getLogger(__name__)
@@ -75,59 +82,40 @@ class _Metrics:
         self.ready = Gauge(
             "geoml_model_ready", "1 when the model is loaded", registry=self.registry
         )
+        self.queue = Gauge(
+            "geoml_queue_depth", "Requests waiting for a free slot", registry=self.registry
+        )
         self.model = Info("geoml_model", "The loaded model", registry=self.registry)
 
 
-def _read_geotiff(data: bytes, name: str) -> tuple[np.ndarray, Any, Any]:
-    import rasterio
-    from rasterio.io import MemoryFile
-
-    if not data:
-        raise HTTPException(422, f"{name}: empty upload")
-    try:
-        with MemoryFile(data) as mem, mem.open() as src:
-            return src.read(1), src.transform, src.crs
-    except rasterio.errors.RasterioIOError as e:
-        raise HTTPException(422, f"{name}: not a readable GeoTIFF ({e})") from None
-
-
-def _check_inputs(phase: np.ndarray, coherence: np.ndarray) -> None:
-    """Catch swapped or wrong files: LiCSAR phase is float radians, coherence is uint8."""
-    if not np.issubdtype(phase.dtype, np.floating):
-        raise HTTPException(422, f"phase must be float radians, got {phase.dtype}")
-    finite = phase[np.isfinite(phase)]
-    if finite.size and (finite.min() < -3.2 or finite.max() > 3.2):
-        raise HTTPException(422, "phase must be wrapped, in [-pi, pi] radians")
-    if coherence.dtype != np.uint8:
-        raise HTTPException(
-            422, f"coherence must be uint8 0-255 like LiCSAR *.geo.cc.tif, got {coherence.dtype}"
-        )
-
-
-def _to_cog(prob: np.ndarray, transform: Any, crs: Any) -> bytes:
-    from rasterio.io import MemoryFile
-
-    profile = {
-        "driver": "COG",
-        "height": prob.shape[0],
-        "width": prob.shape[1],
-        "count": 1,
-        "dtype": "float32",
-        "crs": crs,
-        "transform": transform,
-        "compress": "deflate",
-        "nodata": None,
-    }
-    with MemoryFile() as mem:
-        with mem.open(**profile) as dst:
-            dst.write(prob.astype(np.float32), 1)
-            dst.update_tags(1, quantity="P(deformation)")
-        return mem.read()
-
-
-def create_app(model_dir: Path, threads: int | None = None) -> FastAPI:
+def create_app(
+    model_dir: Path,
+    threads: int | None = None,
+    concurrency: int = 1,
+    max_queue: int = 32,
+) -> FastAPI:
     metrics = _Metrics()
     state: dict[str, Predictor] = {}
+    slots = asyncio.Semaphore(concurrency)
+    waiting = 0
+
+    @asynccontextmanager
+    async def slot():
+        """One of the `concurrency` inference slots, or 503 when the queue is full."""
+        nonlocal waiting
+        if slots.locked() and waiting >= max_queue:
+            raise HTTPException(503, "busy, try again", headers={"Retry-After": "5"})
+        waiting += 1
+        metrics.queue.set(waiting)
+        try:
+            await slots.acquire()
+        finally:
+            waiting -= 1
+            metrics.queue.set(waiting)
+        try:
+            yield
+        finally:
+            slots.release()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -171,22 +159,22 @@ def create_app(model_dir: Path, threads: int | None = None) -> FastAPI:
     ) -> tuple[RasterPrediction, Any, Any, int]:
         start = time.perf_counter()
         model = predictor()
+        factor = model.multilook if multilook is None else multilook
+
+        def score(blobs: list[bytes]) -> tuple[RasterPrediction, Any, Any]:
+            pha, coh, transform, crs = read_pair(*blobs)
+            result = model.predict_raster({"phase": pha, "coherence": coh}, factor)
+            return result, transform, crs
+
         try:
-            blobs = []
-            for upload in (phase, coherence):
-                data = await upload.read(MAX_UPLOAD_BYTES + 1)
-                if len(data) > MAX_UPLOAD_BYTES:
-                    raise HTTPException(413, f"{upload.filename}: larger than 256 MB")
-                blobs.append(data)
-            pha, transform, crs = _read_geotiff(blobs[0], "phase")
-            coh, coh_transform, _ = _read_geotiff(blobs[1], "coherence")
-            if pha.shape != coh.shape or not np.allclose(tuple(transform), tuple(coh_transform)):
-                raise HTTPException(422, "phase and coherence must share one grid")
-            _check_inputs(pha, coh)
-            factor = model.multilook if multilook is None else multilook
-            result = await run_in_threadpool(
-                model.predict_raster, {"phase": pha, "coherence": coh}, factor
-            )
+            async with slot():
+                blobs = []
+                for upload in (phase, coherence):
+                    data = await upload.read(MAX_UPLOAD_BYTES + 1)
+                    if len(data) > MAX_UPLOAD_BYTES:
+                        raise HTTPException(413, f"{upload.filename}: larger than 256 MB")
+                    blobs.append(data)
+                result, transform, crs = await run_in_threadpool(score, blobs)
         except HTTPException as e:
             metrics.requests.labels(endpoint, f"http_{e.status_code}").inc()
             raise
@@ -247,7 +235,7 @@ def create_app(model_dir: Path, threads: int | None = None) -> FastAPI:
     ) -> Response:
         result, transform, crs, factor = await _predict("predict_map", phase, coherence, multilook)
         t = transform * transform.scale(factor, factor)
-        body = await run_in_threadpool(_to_cog, result.deformation_map, t, crs)
+        body = await run_in_threadpool(to_cog, result.deformation_map, t, crs)
         return Response(
             body,
             media_type="image/tiff; application=geotiff; profile=cloud-optimized",

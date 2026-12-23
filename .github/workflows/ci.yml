@@ -36,7 +36,7 @@ jobs:
       - name: Install CPU-only torch and torchvision
         run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
       - name: Install package
-        run: pip install -e ".[train,geo,serve,dev]"
+        run: pip install -e ".[train,geo,serve,scale,export,dev]"
       - name: Run tests
         run: pytest --cov=geoml --cov-report=term-missing --cov-report=xml
       - uses: actions/upload-artifact@v4

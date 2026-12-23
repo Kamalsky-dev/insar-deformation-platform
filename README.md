@@ -1,12 +1,18 @@
 # InSAR Deformation Platform (`geoml`)
 
 Deep learning that finds volcanic ground deformation in Sentinel-1 radar interferograms,
-from raw LiCSAR products to a quantized model that runs in a web browser.
+from raw LiCSAR products to a quantized model that runs **in a web browser** and **scales out
+with Dask on Kubernetes**.
 
 **[Live demo](https://kamalsky-dev.github.io/insar-deformation-platform/)**: pick a real
 interferogram from the LiCSAR archive and watch the model map deformation on your own
 machine. No server and no GPU; the int8 model runs on WebAssembly in about 12 seconds per
 frame on a laptop.
+
+**[Scaling and deployment](#scaling-and-deployment)**: the same model scores long lists of
+interferograms in parallel, on a laptop or on a cluster that adds workers while there is work
+and removes them afterwards. On a 6-core laptop: 1,337 full frames per hour with 1 worker,
+5,708 with 6.
 
 ![The demo on a Hawaiʻi interferogram: cyan lines are the expert outlines, yellow is where the model finds deformation](docs/img/demo.jpg)
 
@@ -35,7 +41,28 @@ is deformation, and a per-pixel map of where it is.
   validation only.
 - **Serving:** ONNX export with a parity check, static int8 quantization, an ONNX Runtime
   engine that tiles and stitches whole frames, a FastAPI service with Prometheus metrics,
-  and the browser demo.
+  Dask batch jobs, and the browser demo.
+
+## Scaling and deployment
+
+![Three charts measured on one laptop: batch throughput rises from 1,337 to 5,708 frames per hour between 1 and 6 Dask workers, the API's 95th percentile response time falls from 3.0 to 0.6 seconds between 1 and 6 replicas, and the number of workers rises from 1 to 6 when frames arrive and returns to 1 when they are done](web/img/scaling.svg)
+
+The same code runs in all three places; only the command differs:
+
+```powershell
+geoml batch deploy/scenes.csv --out results --min-workers 1 --max-workers 6   # this machine
+docker compose up --build --scale worker=4                                    # containers
+kubectl apply -k deploy/k8s                                                   # a cluster
+```
+
+On Kubernetes, 1 to 20 Dask workers and 1 to 10 API replicas follow the CPU load, and the
+cloud adds machines when they no longer fit. A run can be stopped and continued, and if a
+machine disappears its frames go to the others.
+
+Measured on one laptop and tested on a simulated three-machine Kubernetes cluster in
+[GitHub Actions](.github/workflows/deploy.yml). It has not run on a paid cloud cluster, and
+nothing is hosted besides the browser demo. The numbers, the cloud commands and the limits
+are in [docs/scaling.md](docs/scaling.md).
 
 ## Results
 
@@ -97,7 +124,7 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 # Pick the torch build for your GPU (CUDA 12.8 shown) or drop --index-url for CPU
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-pip install -e ".[train,geo,serve,dev]"
+pip install -e ".[train,geo,serve,scale,export,dev]"
 pytest
 python -m http.server -d web 8000     # the demo, at http://127.0.0.1:8000
 ```
@@ -147,13 +174,15 @@ src/geoml/
   data/        Hephaestus and LiCSAR pipelines, synthetic generator, phase-aware transforms
   models/      multi-branch fusion network, pluggable timm encoders
   training/    training loop, losses, metrics, MLflow tracking
-  serving/     ONNX export, quantization, ONNX Runtime engine, FastAPI service
+  serving/     ONNX export, quantization, ONNX Runtime engine, FastAPI service, Dask batch
+               jobs, scaling benchmark
   demo.py      builds the browser demo's assets
   cli.py       `geoml` command line entry point
 web/           the browser demo (static; deployed to GitHub Pages)
 configs/       YAML experiment configs
+deploy/        Dockerfile and Kubernetes manifests (Docker Compose is in compose.yaml)
 tests/         unit, smoke and parity tests (run in CI on CPU)
-docs/          architecture, results and roadmap
+docs/          architecture, results, scaling and roadmap
 ```
 
 ## Credits
