@@ -37,7 +37,10 @@ services:
 
   worker:
     <<: *app
-    command: ["dask", "worker", "tcp://scheduler:8786", "--nthreads", "1", "--local-directory", "/tmp"]
+    # The same limit as in deploy/k8s. Dask's default is memory / CPUs, which can be less than
+    # one frame needs (over 1.2 GiB); Dask then keeps restarting the worker.
+    command: ["dask", "worker", "tcp://scheduler:8786", "--nthreads", "1", "--memory-limit", "2GiB",
+              "--local-directory", "/tmp"]
     volumes: ["results:/results"]
     depends_on:
       scheduler: { condition: service_healthy }
@@ -51,8 +54,10 @@ services:
     volumes:
       - results:/results
       - ./deploy/scenes.csv:/scenes.csv:ro
+    # Not on `worker`: `docker compose run` would scale the workers back to 1. Start them
+    # first with `up`; the batch job waits up to 5 minutes for one.
     depends_on:
-      worker: { condition: service_started }
+      scheduler: { condition: service_healthy }
 
 volumes:
   results:
