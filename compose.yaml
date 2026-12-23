@@ -1,0 +1,58 @@
+# The whole system on one machine:
+#
+#   docker compose up --build --scale worker=4       API on :8000, Dask dashboard on :8787
+#   docker compose run --rm batch                    score 24 synthetic frames on the workers
+#   docker compose run --rm batch geoml batch /scenes.csv --model /app/model --out /results
+#   docker compose cp worker:/results .              maps and results.csv of the last command
+#
+# For several machines that scale with the load, see deploy/k8s.
+
+name: geoml
+
+x-app: &app
+  image: ghcr.io/kamalsky-dev/insar-deformation-platform:latest
+  build:
+    context: .
+    dockerfile: deploy/Dockerfile
+
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/readyz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  scheduler:
+    <<: *app
+    command: ["dask", "scheduler"]
+    ports: ["127.0.0.1:8787:8787"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8787/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: ["dask", "worker", "tcp://scheduler:8786", "--nthreads", "1", "--local-directory", "/tmp"]
+    volumes: ["results:/results"]
+    depends_on:
+      scheduler: { condition: service_healthy }
+
+  batch:
+    <<: *app
+    profiles: ["batch"]
+    command: ["geoml", "batch", "synthetic:24", "--model", "/app/model"]
+    environment:
+      DASK_SCHEDULER_ADDRESS: tcp://scheduler:8786
+    volumes:
+      - results:/results
+      - ./deploy/scenes.csv:/scenes.csv:ro
+    depends_on:
+      worker: { condition: service_started }
+
+volumes:
+  results:

@@ -13,9 +13,8 @@ segmentation logits out.
                  +-------------------------------------------------------+---------+
                                                                          | export ONNX
                  +----------------------- serving (Docker / Kubernetes) -v---------+
-  client ------> | FastAPI gateway --> job queue --> N inference workers (ONNX RT)  |
-  (STAC / OGC)   |      |                                  |                       |
-                 |      +-- STAC catalogue of results <----+-- COG outputs in S3    |
+  geoml batch -> | Dask scheduler --> 1..N workers (ONNX Runtime) --> COGs + records|
+  client ------> | Service -------> 1..N FastAPI replicas (ONNX Runtime) --> JSON   |
                  +------------------------------------------------------------------+
                  +------------- observability: Prometheus + Grafana + OpenTelemetry +
 ```
@@ -54,32 +53,37 @@ Zarr is not used for single predictions: one map is one COG.
 
 ## Serving and scaling
 
-- **API:** FastAPI. Two styles of endpoint:
-  - `POST /predict`: send an interferogram, get the mask back. Synchronous, for small inputs.
-  - **OGC API - Processes** (`/processes/detect-deformation/execution`): submit an area and
-    dates, get a job id, poll, and receive a STAC item that points to the COG. This is the
-    OGC standard for "run a model on EO data as a service".
-- **Inference:** ONNX Runtime in the workers, so serving images need no PyTorch and can
-  run on plain CPUs. A test checks that the ONNX and PyTorch outputs match.
+How it is run, scaled, measured and tested is in [scaling.md](scaling.md). The design:
+
+- **One image** for the API, the Dask scheduler, the workers and batch jobs. It has ONNX
+  Runtime and no PyTorch; a test imports the serving code with PyTorch blocked, and another
+  checks that the ONNX and PyTorch outputs match.
+- **API:** FastAPI, for one interferogram at a time. `POST /predict` returns the verdict,
+  `POST /predict/map` the probability map. Stateless, so replicas can be added freely; a
+  replica with a full queue answers 503 instead of running out of memory.
+- **Batch jobs:** Dask, for many interferograms. One scene is one task, tasks are independent
+  and safe to repeat, and the output folder records what is done.
+- **Why Dask** and not a message queue with custom workers: it runs unchanged on a laptop and
+  on a cluster, retries the work of lost workers, has a dashboard, and is what the Earth
+  observation community already uses with xarray and Zarr.
+- **Autoscaling on CPU**, with the autoscaler built into Kubernetes. Scoring is pure CPU work,
+  so CPU load says whether scenes are waiting, and no extra operator has to be installed.
 - **Browser demo, no server:** the int8 model (26 MB) is published with a static page on
   GitHub Pages. A Web Worker fetches LiCSAR GeoTIFFs straight from CEDA (it sends CORS
   headers), decodes them with geotiff.js, and runs the same multilook, tiling and feathered
   stitching as the Python engine before ONNX Runtime Web (WebAssembly) scores each tile.
   Hosting costs nothing because the visitor's CPU does the work.
-- **Scaling, one machine:** `docker compose up --scale worker=N`. Workers pull jobs from a
-  Redis queue, so adding workers adds throughput.
-- **Scaling, a cluster:** the same images, deployed with a Helm chart. **KEDA** scales
-  workers on queue length, down to zero when idle, so an always-available demo costs
-  nothing while nobody uses it. Locally this runs on `kind` (Kubernetes in Docker), and in
-  the cloud on any managed Kubernetes (GKE, EKS, AKS).
-- **One-click deploy:** `docker compose up` brings up the whole stack (API, workers, Redis,
-  MLflow, MinIO as S3, Prometheus, Grafana) with a pre-trained model.
+
+Planned: an **OGC API - Processes** endpoint (submit an area and dates, get a STAC item that
+points to the COG), the OGC standard for "run a model on EO data as a service".
 
 ## Observability
 
 MLflow covers the **ML side**: experiments, parameters, metrics, artifacts, the model
 registry, and system metrics during training (CPU, RAM, GPU utilisation and memory). It is
-not built to watch a live service, so the **system side** uses the standard stack:
+not built to watch a live service, so the **system side** uses the standard stack. Built so
+far: Prometheus metrics from the API (requests, latency, queue depth, score distribution) and
+from Dask. Dashboards, traces and log collection are planned:
 
 | Signal | Tool | Examples |
 |---|---|---|
@@ -87,8 +91,6 @@ not built to watch a live service, so the **system side** uses the standard stac
 | Traces | OpenTelemetry to Jaeger or Tempo | One request followed through the API, queue, worker and S3 write |
 | Logs | Structured JSON logs to Loki | Correlated with traces through the trace id |
 | Model health | Prometheus histograms of predicted probability | Shows drift when the input data changes |
-
-Grafana dashboards ship as provisioned JSON, so `docker compose up` starts with them ready.
 
 ## Custom CUDA kernel
 

@@ -57,24 +57,16 @@ from torch.utils.data import Dataset
 
 from geoml.data.hephaestus import IMAGENET_MEAN, IMAGENET_STD, SPLIT_CODES
 from geoml.data.transforms import encode_phase
+from geoml.raster import GDAL_ENV, licsar_url, multilook
 
 log = logging.getLogger(__name__)
 
-CEDA = "https://data.ceda.ac.uk/neodc/comet/data/licsar_products"
 # The Hephaestus polygons were drawn on LiCSAR previews that are the GeoTIFF at 30 %
 # (licsar_proc bin/bashlib/create_preview_wrapped). Since 2026-08-21 LiCSAR caps preview
 # width, and some previews on CEDA have been regenerated, so the served PNG can no longer be
 # trusted for the polygon scale: always take it from `annotation_scale`.
 PREVIEW_SCALE = 0.3
 TYPE_BITS = {"Mogi": 1, "Dyke": 2, "Sill": 3, "Spheroid": 4, "Earthquake": 5, "Unidentified": 6}
-GDAL_ENV = {
-    "GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR",
-    "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif",
-    "GDAL_HTTP_MERGE_CONSECUTIVE_RANGES": "YES",
-    "GDAL_HTTP_MAX_RETRY": "3",
-    "GDAL_HTTP_RETRY_DELAY": "2",
-    "GDAL_HTTP_USERAGENT": "geoml-licsar",
-}
 
 
 @dataclass
@@ -93,7 +85,7 @@ class Item:
         return f"{self.primary}_{self.secondary}"
 
     def url(self, suffix: str) -> str:
-        return f"{CEDA}/{int(self.frame[:3])}/{self.frame}/{self.pair}/{self.pair}.geo.{suffix}"
+        return licsar_url(self.frame, self.pair, suffix)
 
 
 # --------------------------------------------------------------------------- selection
@@ -222,22 +214,6 @@ def _window_origin(
     col0 = min(max(col0, 0), max(width - window, 0))
     row0 = min(max(row0, 0), max(height - window, 0))
     return col0, row0
-
-
-def multilook(phase: np.ndarray, coherence: np.ndarray, factor: int) -> tuple[np.ndarray, ...]:
-    """Average `factor x factor` blocks: complex mean for phase, plain mean for coherence.
-
-    Pixels with coherence 0 (no data) are left out of both averages.
-    """
-    h, w = phase.shape[0] // factor, phase.shape[1] // factor
-    valid = coherence[: h * factor, : w * factor] > 0
-    z = np.exp(1j * phase[: h * factor, : w * factor]) * valid
-    z = z.reshape(h, factor, w, factor).sum(axis=(1, 3))
-    n = valid.reshape(h, factor, w, factor).sum(axis=(1, 3))
-    c = (coherence[: h * factor, : w * factor] * valid).reshape(h, factor, w, factor).sum((1, 3))
-    out_phase = np.where(n > 0, np.angle(z), 0.0).astype(np.float32)
-    out_coh = np.where(n > 0, np.round(c / np.maximum(n, 1)), 0).astype(np.uint8)
-    return out_phase, out_coh
 
 
 def rasterize(

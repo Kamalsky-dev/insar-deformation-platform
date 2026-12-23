@@ -1,0 +1,145 @@
+# The Dask cluster for batch jobs: one scheduler, and workers added and removed on CPU load.
+# A worker is at about 100 % CPU while scenes are waiting and near 0 when idle, so CPU is a
+# good signal for the length of the queue. When workers no longer fit on the machines there
+# are, the cloud's node autoscaler adds machines.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: scheduler }
+  template:
+    metadata:
+      labels: { app: scheduler }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: scheduler
+          image: geoml
+          args: ["dask", "scheduler"]
+          ports:
+            - { name: comm, containerPort: 8786 }
+            - { name: dashboard, containerPort: 8787 }
+          readinessProbe:
+            httpGet: { path: /health, port: dashboard }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: dashboard }
+            periodSeconds: 20
+            timeoutSeconds: 10
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scheduler
+spec:
+  selector: { app: scheduler }
+  ports:
+    - { name: comm, port: 8786, targetPort: comm }
+    - { name: dashboard, port: 8787, targetPort: dashboard }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  # No `replicas`: the autoscaler below owns it.
+  selector:
+    matchLabels: { app: worker }
+  template:
+    metadata:
+      labels: { app: worker }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # A stopped worker leaves the cluster first, and Dask gives its scenes to others.
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: geoml
+          args:
+            - dask
+            - worker
+            - tcp://scheduler:8786
+            - --nthreads=1
+            - --local-directory=/tmp
+            - --dashboard-address=:8790
+          # Credentials for `--out s3://...`, if there are any:
+          #   kubectl -n geoml create secret generic storage \
+          #     --from-literal=AWS_ACCESS_KEY_ID=... --from-literal=AWS_SECRET_ACCESS_KEY=...
+          envFrom:
+            - secretRef: { name: storage, optional: true }
+          ports:
+            - { name: dashboard, containerPort: 8790 }
+          readinessProbe:
+            httpGet: { path: /health, port: dashboard }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "1", memory: 1536Mi }
+            limits: { cpu: "1", memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: worker
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: worker }
+  minReplicas: 1
+  maxReplicas: 20 # the most this can cost: 20 CPUs
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+  behavior:
+    scaleUp: # up to double every 15 seconds
+      policies: [{ type: Percent, value: 100, periodSeconds: 15 }]
+    scaleDown: # after two quiet minutes
+      stabilizationWindowSeconds: 120
+---
+# Whoever can reach a Dask scheduler or worker can run code on it, so only pods of this
+# application may connect.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dask-internal
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app, operator: In, values: [scheduler, worker] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/part-of: geoml }

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -164,7 +165,55 @@ def cmd_serve(args: argparse.Namespace) -> None:
 
     from geoml.serving.app import create_app
 
-    uvicorn.run(create_app(args.model, threads=args.threads), host=args.host, port=args.port)
+    app = create_app(args.model, args.threads, args.concurrency, args.max_queue)
+    uvicorn.run(app, host=args.host, port=args.port)
+
+
+def cmd_batch(args: argparse.Namespace) -> None:
+    from geoml.serving.batch import connect, load_scenes, run_batch, to_csv
+
+    scenes = load_scenes(args.scenes)
+    model, out = str(args.model), args.out
+    if not args.scheduler:  # local workers see this machine's paths
+        model = str(args.model.resolve())
+        out = str(Path(out).resolve()) if out and "://" not in out else out
+    count = 0
+
+    def report(r: dict) -> None:
+        nonlocal count
+        count += 1
+        detail = r.get("error") or f"P = {r['probability']:.3f}" + " DETECTED" * r["detected"]
+        logging.info("%d: %s %s %s", count, r["id"], r["status"], detail)
+
+    workers = args.min_workers or args.workers
+    with connect(args.scheduler, workers, args.max_workers) as client:
+        records = run_batch(client, scenes, model, out, args.threads, report)
+    table = to_csv(records)
+    if out:
+        import fsspec
+
+        with fsspec.open(f"{out}/results.csv", "w", encoding="utf-8", newline="") as f:
+            f.write(table)
+        print(f"wrote {out}/results.csv")
+    else:
+        print(table, end="")
+    bad = [r["id"] for r in records if r["status"] != "ok"]
+    if bad:
+        raise SystemExit(f"{len(bad)} of {len(records)} scenes not scored: {', '.join(bad[:5])}")
+
+
+def cmd_bench(args: argparse.Namespace) -> None:
+    from geoml.serving.bench import run_benchmarks
+
+    report = run_benchmarks(
+        args.what, args.model, args.steps, args.scenes, args.requests, args.repeats
+    )
+    report_path = args.out
+    if report_path.exists():
+        report = json.loads(report_path.read_text()) | report
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(report, indent=2) + "\n")
+    print(f"wrote {report_path}")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -236,7 +285,36 @@ def main(argv: list[str] | None = None) -> None:
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8000)
     p_srv.add_argument("--threads", type=int, default=None, help="ONNX Runtime threads")
+    p_srv.add_argument("--concurrency", type=int, default=1, help="rasters scored at a time")
+    p_srv.add_argument("--max-queue", type=int, default=32, help="then answer 503")
     p_srv.set_defaults(func=cmd_serve)
+
+    p_b = sub.add_parser("batch", help="score many interferograms in parallel with Dask")
+    p_b.add_argument(
+        "scenes", help="CSV with frame,primary,secondary or phase,coherence; or synthetic:N"
+    )
+    p_b.add_argument("--model", type=Path, default=Path("web/model"))
+    p_b.add_argument("--out", default=None, help="folder or s3:// URL for maps and records")
+    p_b.add_argument(
+        "--scheduler",
+        default=os.environ.get("DASK_SCHEDULER_ADDRESS"),
+        help="address of a Dask cluster, e.g. tcp://scheduler:8786; default: this machine",
+    )
+    p_b.add_argument("--workers", type=int, default=2, help="local worker processes")
+    p_b.add_argument("--min-workers", type=int, default=None, help="with --max-workers")
+    p_b.add_argument("--max-workers", type=int, default=None, help="add workers under load")
+    p_b.add_argument("--threads", type=int, default=1, help="ONNX Runtime threads per worker")
+    p_b.set_defaults(func=cmd_batch)
+
+    p_bench = sub.add_parser("bench", help="measure how batch jobs and the API scale")
+    p_bench.add_argument("what", nargs="+", choices=["batch", "autoscale", "api"])
+    p_bench.add_argument("--model", type=Path, default=Path("web/model"))
+    p_bench.add_argument("--steps", type=int, nargs="+", default=[1, 2, 4, 6])
+    p_bench.add_argument("--scenes", type=int, default=36, help="frames per batch run")
+    p_bench.add_argument("--requests", type=int, default=240, help="requests per API run")
+    p_bench.add_argument("--repeats", type=int, default=3, help="report the median run")
+    p_bench.add_argument("--out", type=Path, default=Path("docs/scaling.json"))
+    p_bench.set_defaults(func=cmd_bench)
 
     args = parser.parse_args(argv)
     args.func(args)

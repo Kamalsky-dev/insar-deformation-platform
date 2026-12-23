@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from geoml.data.licsar import multilook
+from geoml.raster import multilook
 
 
 @dataclass

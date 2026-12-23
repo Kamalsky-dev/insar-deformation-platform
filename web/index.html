@@ -18,6 +18,7 @@
         <a href="#gallery">Test examples</a>
         <a href="#how">How it works</a>
         <a href="#results">Results</a>
+        <a href="#scale">Scaling</a>
         <a href="https://github.com/Kamalsky-dev/insar-deformation-platform">GitHub</a>
       </nav>
     </div>
@@ -29,6 +30,7 @@
       Pick a real Sentinel-1 interferogram from the LiCSAR archive. Your browser downloads it,
       and a neural network, quantized to 8 bits and running on WebAssembly, maps where the
       ground is moving. No server, no GPU: everything happens on this page.
+      For long lists of interferograms, the same model <a href="#scale">scales out with Dask on Kubernetes</a>.
     </p>
     <div class="stats" id="stats"></div>
   </section>
@@ -117,6 +119,23 @@
       <li>Atmospheric delays can look like deformation. One wrapped interferogram cannot always tell them apart, and a time series of interferograms would help.</li>
       <li>A research demo, not a warning system. Use the volcano observatories' official information for hazard decisions.</li>
     </ul>
+  </section>
+
+  <section id="scale" class="wrap panel">
+    <h2>From one frame to thousands</h2>
+    <p class="muted">
+      This page scores one interferogram at a time on your computer. For whole archives, the
+      project runs the same model as parallel jobs on Dask workers and as an API with
+      replicas. On Kubernetes, workers are added while there is work and removed afterwards.
+    </p>
+    <figure class="arch">
+      <div class="arch-scroll">
+        <a href="img/scaling.svg" target="_blank" rel="noopener"><img src="img/scaling.svg" width="1200" height="390" loading="lazy" alt="Three charts measured on one laptop: batch throughput rises from 1,337 to 5,708 frames per hour between 1 and 6 Dask workers, the API's 95th percentile response time falls from 3.0 to 0.6 seconds between 1 and 6 replicas, and the number of workers rises from 1 to 6 when frames arrive and returns to 1 when they are done."></a>
+      </div>
+      <figcaption>Measured on one 6-core laptop. Not hosted anywhere: the
+        <a href="https://github.com/Kamalsky-dev/insar-deformation-platform/blob/main/docs/scaling.md">scaling guide</a>
+        has the container image, the Kubernetes files and the commands to deploy it.</figcaption>
+    </figure>
   </section>
 
   <footer class="wrap foot">
