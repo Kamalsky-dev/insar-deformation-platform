@@ -237,10 +237,12 @@ def run_batch(
     queue = as_completed(futures)
     del futures  # so a finished scene's result is freed on the cluster right away
     for future in queue:
-        if future.status == "finished":
+        try:
+            # Not `future.status`: a worker can die between finishing a scene and handing over
+            # the result. Dask then redoes the scene, and `result` waits for it.
             record = future.result()
-        else:  # still failing after the retries, e.g. storage is down
-            record = {"id": ids[future.key], "status": "failed", "error": repr(future.exception())}
+        except Exception as e:  # still failing after the retries, e.g. storage is down
+            record = {"id": ids[future.key], "status": "failed", "error": repr(e)}
         done[record["id"]] = record
         if on_result:
             on_result(record)

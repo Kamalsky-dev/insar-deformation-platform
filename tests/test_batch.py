@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -109,17 +110,30 @@ def test_one_bad_scene_does_not_stop_the_run(client, frames, model_dir, tmp_path
 
 
 def test_scenes_of_a_lost_worker_are_redone(frames, model_dir):  # noqa: F811
-    """Kill a worker process mid-run, as when a cloud machine is taken away."""
+    """Kill a worker that holds finished results, as when a cloud machine is taken away."""
     import psutil
 
     scenes = [type(s)(f"{i}-{s.id}", s.phase, s.coherence) for i in range(8) for s in frames]
+
+    def held(dask_worker):
+        return len(dask_worker.data), os.getpid()
+
     with connect(workers=2) as c:
         killed = []
 
         def kill_one(_):
-            if not killed:
-                killed.append(next(iter(c.run(os.getpid).values())))
-                psutil.Process(killed[0]).kill()
+            if killed:
+                return
+            deadline = time.monotonic() + 60
+            while (fullest := max(c.run(held).values()))[0] < 6:
+                assert time.monotonic() < deadline, "no worker collected 6 results"
+                time.sleep(0.05)
+            killed.append(fullest[1])
+            psutil.Process(fullest[1]).kill()
+            # Go on at the moment the client hears that results are gone, before they are redone.
+            while not any(f.status == "lost" for f in list(c.futures.values())):
+                assert time.monotonic() < deadline, "no result was lost"
+                time.sleep(0.001)
 
         records = run_batch(c, scenes, str(model_dir), on_result=kill_one)
     assert killed and [r["status"] for r in records] == ["ok"] * len(scenes)
