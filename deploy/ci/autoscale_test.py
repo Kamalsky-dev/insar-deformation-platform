@@ -46,11 +46,19 @@ job = kubectl("create", "-f", "-", "-o", "name", stdin=manifest).strip()
 def finished() -> bool:
     status = json.loads(kubectl("get", job, "-o", "json"))["status"]
     if status.get("failed"):
-        raise SystemExit(kubectl("logs", job))
+        raise SystemExit(f"the job failed:\n{kubectl('logs', job, '--tail=40')}")
     return status.get("succeeded") == 1
 
 
-wait_for("scale-up to 3 workers", lambda: ready_workers() >= 3, timeout=300)
+def scaled_up() -> bool:
+    if ready_workers() >= 3:
+        return True
+    if finished():  # raises with the log if the job failed
+        raise SystemExit("the job finished before there were 3 workers")
+    return False
+
+
+wait_for("scale-up to 3 workers", scaled_up, timeout=300)
 wait_for("the job to finish", finished, timeout=900)
 rows = [line for line in kubectl("logs", job).splitlines() if ",ok," in line]
 assert len(rows) == FRAMES, f"{len(rows)} of {FRAMES} frames scored"
