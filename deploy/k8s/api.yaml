@@ -25,6 +25,10 @@ spec:
           args: ["geoml", "serve", "--host", "0.0.0.0", "--model", "/app/model", "--threads", "1"]
           ports:
             - { name: http, containerPort: 8000 }
+          # Keep answering while the cluster stops sending new requests to a replica that is
+          # being removed; otherwise some of them are refused.
+          lifecycle:
+            preStop: { exec: { command: ["sleep", "5"] } }
           readinessProbe:
             httpGet: { path: /readyz, port: http }
             periodSeconds: 5
